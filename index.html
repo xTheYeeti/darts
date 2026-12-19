@@ -210,7 +210,7 @@ thead th{font:600 20px var(--num);color:var(--ink)}
   <div class="calp">
     <div class="calstep"><div class="mini" id="calMini"></div><p id="calText"></p></div>
     <select id="camSel" aria-label="Kamera wählen" hidden></select>
-    <div class="calrow"><button class="btn line" id="calReset">Punkte neu</button><button class="btn line" id="calAuto" hidden>Automatisch</button><button class="btn pri" id="calDone" disabled>Fertig</button></div>
+    <div class="calrow"><button class="btn line" id="calRefine">Auto-Feinabgleich</button><button class="btn line" id="calReset">Punkte neu</button><button class="btn line" id="calAuto" hidden>Automatisch</button><button class="btn pri" id="calDone" disabled>Fertig</button></div>
   </div>
 </section>
 
@@ -1086,6 +1086,7 @@ const calH = () => cal.pts.length === 4 ? homography(calSrc, cal.pts) : null;
 function loadCalPts(){
   const sv = store.get(calKey(), null);
   cal.pts = sv && sv.vw === vid.videoWidth && sv.vh === vid.videoHeight ? sv.pts.map(p => p.slice()) : [];
+  cal.prev = null; cal.auto = cal.pts.length === 4; $('calRefine').textContent = 'Auto-Feinabgleich';
 }
 function openCalib(){
   Det.on = false;
@@ -1097,8 +1098,8 @@ function renderCalText(){
   const n = cal.pts.length;
   $('calText').innerHTML = n < 4
     ? `<b>Punkt ${n + 1} von 4:</b> Tippe im Bild auf den ${CAL[n].t}, genau am äußeren Rand des Doppelrings. Danach kannst du den Punkt mit Lupe verschieben.`
-    : '<b>Liegt das gelbe Gitter auf den Drähten?</b> Wenn nicht, Punkte verschieben. Dann Board leer lassen und auf „Fertig“ tippen.';
-  $('calDone').disabled = n < 4;
+    : '<b>Liegt das gelbe Gitter auf den Drähten?</b> Tippe auf „Auto-Feinabgleich“, das richtet das Gitter an den Drähten aus. Sonst Punkte verschieben. Dann Board leer lassen und auf „Fertig“ tippen.';
+  $('calDone').disabled = n < 4; $('calRefine').hidden = n < 4;
   const g = $('calMini').querySelector('.mark');
   if (g) g.innerHTML = CAL.map((p, i) => i === n || (n === 4) ? `<circle cx="${(170*Math.cos(rad(p.a))).toFixed(1)}" cy="${(-170*Math.sin(rad(p.a))).toFixed(1)}" r="${n === 4 ? 10 : 18}" fill="none" stroke="#ffd23f" stroke-width="7"/>` : '').join('');
 }
@@ -1141,17 +1142,75 @@ function drawCalib(){
     const p = toV(e); let best = -1, bd = 34/cal.k;
     cal.pts.forEach((q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd){ bd = d; best = i; } });
     if (best < 0 && cal.pts.length < 4){ cal.pts.push(p); best = cal.pts.length - 1; renderCalText(); }
-    if (best >= 0){ cal.drag = best; cal.p0 = p; cal.q0 = cal.pts[best].slice(); try { cc.setPointerCapture(e.pointerId); } catch(err){} }
+    if (best >= 0){ cal.prev = null; $('calRefine').textContent = 'Auto-Feinabgleich'; cal.drag = best; cal.p0 = p; cal.q0 = cal.pts[best].slice(); try { cc.setPointerCapture(e.pointerId); } catch(err){} }
   });
   cc.addEventListener('pointermove', e => {
     if (cal.drag < 0) return;
     const p = toV(e);
     cal.pts[cal.drag] = [clamp(cal.q0[0] + (p[0] - cal.p0[0])*0.5, 0, vid.videoWidth), clamp(cal.q0[1] + (p[1] - cal.p0[1])*0.5, 0, vid.videoHeight)];
   });
-  const end = () => { cal.drag = -1; };
+  const end = () => { const was = cal.drag; cal.drag = -1; if (was >= 0 && cal.pts.length === 4 && !cal.auto){ cal.auto = true; doRefine(true); } };
   cc.addEventListener('pointerup', end); cc.addEventListener('pointercancel', end);
 }
-$('calReset').onclick = () => { cal.pts = []; renderCalText(); };
+/* ===== Auto-Feinabgleich: Gitter an die Drahtkanten anpassen ===== */
+function grabGray(){
+  const w = vid.videoWidth, h = vid.videoHeight, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const c = cv.getContext('2d', {willReadFrequently: true}); c.drawImage(vid, 0, 0, w, h);
+  const d = c.getImageData(0, 0, w, h).data, g = new Float32Array(w*h);
+  for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = (d[i]*77 + d[i + 1]*150 + d[i + 2]*29)/256;
+  const t = Float32Array.from(g);
+  for (let y = 0; y < h; y++) for (let x = 1; x < w - 1; x++){ const j = y*w + x; t[j] = (g[j - 1] + g[j] + g[j + 1])/3; }
+  for (let y = 1; y < h - 1; y++) for (let x = 0; x < w; x++){ const j = y*w + x; g[j] = (t[j - w] + t[j] + t[j + w])/3; }
+  return {g, w, h};
+}
+const EDGE_SAMPLES = (() => {
+  const s = [];
+  for (const r of [R.dOut, R.dIn, R.tOut, R.tIn]) for (let k = 0; k < 96; k++){ const a = k/96*2*Math.PI, ca = Math.cos(a), sa = Math.sin(a); s.push([r*ca, r*sa, ca, sa]); }
+  for (let i = 0; i < 20; i++){ const a = rad(9 + 18*i), ca = Math.cos(a), sa = Math.sin(a); for (const r of [55, 135]) s.push([r*ca, r*sa, -sa, ca]); }
+  return s;
+})();
+function edgeScore(img, pts, d){
+  const H = homography(calSrc, pts); if (!H) return -1e9;
+  const {g, w, h} = img; let sum = 0;
+  const bil = (x, y) => { x = clamp(x, 0, w - 1.001); y = clamp(y, 0, h - 1.001); const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, j = y0*w + x0; return (g[j]*(1 - fx) + g[j + 1]*fx)*(1 - fy) + (g[j + w]*(1 - fx) + g[j + w + 1]*fx)*fy; };
+  for (const [x, y, dx, dy] of EDGE_SAMPLES){
+    const p = hApply(H, x, y), q = hApply(H, x + 2*dx, y + 2*dy), nx = q[0] - p[0], ny = q[1] - p[1], l = Math.hypot(nx, ny) || 1, ux = nx/l*d, uy = ny/l*d;
+    sum += Math.min(Math.abs(bil(p[0] + ux, p[1] + uy) - bil(p[0] - ux, p[1] - uy)), 70);
+  }
+  return sum/EDGE_SAMPLES.length;
+}
+function refineCal(){
+  const img = grabGray(), p0 = cal.pts.map(p => p.slice()); let pts = p0.map(p => p.slice());
+  const s0 = edgeScore(img, pts, 2);
+  for (const [step, d] of [[5, 4], [2.5, 3], [1, 2], [0.4, 1.5]]){
+    let cur = edgeScore(img, pts, d);
+    for (let it = 0; it < 8; it++){
+      let moved = false;
+      for (let i = 0; i < 4; i++) for (let ax = 0; ax < 2; ax++) for (const sg of [-1, 1]){
+        const q = pts.map(p => p.slice()); q[i][ax] += sg*step;
+        if (Math.hypot(q[i][0] - p0[i][0], q[i][1] - p0[i][1]) > 16) continue;
+        const sc = edgeScore(img, q, d);
+        if (sc > cur + 1e-6){ pts = q; cur = sc; moved = true; }
+      }
+      if (!moved) break;
+    }
+  }
+  const shift = pts.reduce((s, p, i) => s + Math.hypot(p[0] - p0[i][0], p[1] - p0[i][1]), 0)/4;
+  return {pts, s0, s1: edgeScore(img, pts, 2), shift};
+}
+function doRefine(auto){
+  if (cal.pts.length !== 4 || !vid.videoWidth) return;
+  let r; try { r = refineCal(); } catch(err){ if (!auto) toast('Feinabgleich nicht möglich.'); return; }
+  if (r.s1 > r.s0*1.02){
+    cal.prev = cal.pts; cal.pts = r.pts; $('calRefine').textContent = 'Feinabgleich rückgängig';
+    toast(`Gitter angepasst (Ø ${r.shift.toFixed(1).replace('.', ',')} px verschoben). Bitte prüfen.`, 3500);
+  } else if (!auto) toast('Keine bessere Position gefunden. Entweder passt das Gitter schon, oder die Kanten sind zu schwach.', 4000);
+}
+$('calRefine').onclick = () => {
+  if (cal.prev){ cal.pts = cal.prev; cal.prev = null; $('calRefine').textContent = 'Auto-Feinabgleich'; return; }
+  doRefine(false);
+};
+$('calReset').onclick = () => { cal.pts = []; cal.prev = null; cal.auto = false; $('calRefine').textContent = 'Auto-Feinabgleich'; renderCalText(); };
 $('calAuto').onclick = () => { if (!sim) return; cal.pts = calSrc.map(([x, y]) => { const q = sim.proj([x, y, 0]); return [q[0] + (Math.random() - 0.5)*1.2, q[1] + (Math.random() - 0.5)*1.2]; }); renderCalText(); };
 $('calBack').onclick = () => { if (Det.H && S){ Det.on = true; show('game'); } else { stopCamera(); show('setup'); } };
 $('calDone').onclick = () => {
