@@ -184,6 +184,7 @@ thead th{font:600 20px var(--num);color:var(--ink)}
       <div class="field"><span>Legs zum Sieg<small>pro Set („First to“)</small></span><div class="step" data-k="legs" data-min="1" data-max="11"><button data-d="-1" aria-label="Weniger Legs">−</button><output></output><button data-d="1" aria-label="Mehr Legs">+</button></div></div>
       <div class="field"><span>Sets zum Sieg<small>1 = ohne Sets</small></span><div class="step" data-k="sets" data-min="1" data-max="7"><button data-d="-1" aria-label="Weniger Sets">−</button><output></output><button data-d="1" aria-label="Mehr Sets">+</button></div></div>
       <div class="field"><span>Sprachansage &amp; Ton</span><div class="seg" data-k="speech"><button data-v="1">An</button><button data-v="0">Aus</button></div></div>
+      <div class="field"><span>Stimme des Callers</span><select id="voiceSel" style="width:100%;min-height:44px;background:var(--panel);color:inherit;border:1px solid var(--line);border-radius:10px;padding:0 10px"></select><button class="btn" id="voiceTest" type="button" style="margin-top:6px">Probe anhören</button><small style="color:var(--mute)">Natürliche Stimmen gibt es z. B. in Microsoft Edge („Online (Natural)“) oder Chrome („Google Deutsch“).</small></div>
     </section>
     <section class="card">
       <h2>Zählen per</h2>
@@ -422,12 +423,25 @@ function drawWire(c, map){
 
 /* ===== Ton & Sprache ===== */
 let actx = null, deVoice = null;
+function fillVoices(){
+  const sel = $('voiceSel'); if (!sel || !window.speechSynthesis) return;
+  const vs = speechSynthesis.getVoices().filter(v => /^de/i.test(v.lang)), cur = store.get('dz.voice', '');
+  sel.innerHTML = '<option value="">Automatisch (beste)</option>' + vs.map(v => `<option value="${esc(v.name)}">${esc(v.name)}</option>`).join('');
+  sel.value = vs.some(v => v.name === cur) ? cur : '';
+}
 function pickVoice(){
+  const want = store.get('dz.voice', '');
   const vs = (window.speechSynthesis ? speechSynthesis.getVoices() : []).filter(v => /^de/i.test(v.lang));
   const sc = v => (/natural|online|neural|premium|enhanced|siri/i.test(v.name) ? 6 : 0) + (/google/i.test(v.name) ? 3 : 0) + (/^de-DE/i.test(v.lang) ? 1 : 0) - (/compact|espeak/i.test(v.name) ? 3 : 0);
-  return vs.sort((a, b) => sc(b) - sc(a))[0] || null;
+  return (want && vs.find(v => v.name === want)) || vs.sort((a, b) => sc(b) - sc(a))[0] || null;
 }
-try { speechSynthesis.addEventListener('voiceschanged', () => { deVoice = null; }); } catch(e){}
+try { speechSynthesis.addEventListener('voiceschanged', () => { deVoice = null; fillVoices(); }); } catch(e){}
+setTimeout(() => {
+  fillVoices();
+  const sel = $('voiceSel'); if (!sel) return;
+  sel.onchange = () => { store.set('dz.voice', sel.value); deVoice = null; };
+  $('voiceTest').onclick = () => { try { speechSynthesis.cancel(); deVoice = null; const u = new SpeechSynthesisUtterance('Einhundertachtzig! Spieler eins, noch einhunderteinundvierzig Punkte.'); u.lang = 'de-DE'; const v = pickVoice(); if (v) u.voice = v; speechSynthesis.speak(u); } catch(e){} };
+}, 0);
 function unlockAudio(){
   try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch(e){}
   try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch(e){}
@@ -829,7 +843,7 @@ const Det = {
     x0 = clamp(Math.floor(x0 - mw), 0, vw - 16); y0 = clamp(Math.floor(y0 - mh), 0, vh - 16);
     x1 = clamp(Math.ceil(x1 + mw), x0 + 16, vw); y1 = clamp(Math.ceil(y1 + mh), y0 + 16, vh);
     this.roi = {x: x0, y: y0, w: x1 - x0, h: y1 - y0};
-    this.sc = Math.min(1, 720/this.roi.w, 720/this.roi.h);
+    this.sc = Math.min(1, 1000/this.roi.w, 1000/this.roi.h);
     this.W = Math.max(16, Math.round(this.roi.w*this.sc)); this.Hh = Math.max(16, Math.round(this.roi.h*this.sc));
     this.cv = document.createElement('canvas'); this.cv.width = this.W; this.cv.height = this.Hh;
     this.ctx = this.cv.getContext('2d', {willReadFrequently: true});
@@ -1007,14 +1021,19 @@ Det.emit = (type, data) => {
   if (type === 'dart'){
     if (S.phase !== 'play') return;
     const h = hitAt(data[0], data[1]);
+    {
+      const r = Math.hypot(data[0], data[1]), ang = Math.atan2(data[1], data[0])*180/Math.PI, m18 = (((ang - 9) % 18) + 18) % 18;
+      const ring = Math.min(...[R.bull, R.outer, R.tIn, R.tOut, R.dIn, R.dOut].map(v => Math.abs(r - v))), arc = r > R.outer ? r*rad(Math.min(m18, 18 - m18)) : 99;
+      if (Math.min(ring, arc) < 2.5) toast(`Pfeil ${label(h)} liegt sehr nah am Draht. Bitte prüfen, zum Korrigieren auf den Dart tippen.`, 4500);
+    }
     addDart({n: h.n, m: h.m, x: Math.round(data[0]*10)/10, y: Math.round(data[1]*10)/10, a: 1});
   } else if (type === 'cleared'){
     if (S.phase === 'play' && S.turn.length) commitTurn();
     else if (S.phase === 'leg') nextLeg();
   }
 };
-function drawCamView(){
-  const cv = $('camCv'), r = Det.roi;
+function drawCamView(id = 'camCv'){
+  const cv = $(id), r = Det.roi;
   if (!r || !vid.videoWidth) return;
   const W = 520, H = Math.round(520*r.h/r.w);
   if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
@@ -1301,7 +1320,8 @@ function endGame(){
   releaseWake();
   show('setup');
 }
-function show(id){
+document.addEventListener('click', e => { if (e.target.id !== 'camPip') return; const c = e.target, sm = c.dataset.s === '1'; c.style.width = sm ? 'min(30vw,260px)' : 'min(14vw,120px)'; c.dataset.s = sm ? '0' : '1'; });
+function show(id){ { const pp = $('camPip'); if (pp) pp.hidden = true; }
   for (const s of ['setup', 'calib', 'game']) $(s).hidden = s !== id;
   screen = id;
   if (id === 'setup') renderSetup();
@@ -1320,7 +1340,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function loop(t){
   requestAnimationFrame(loop);
   if (screen === 'calib') drawCalib();
-  else if (screen === 'game' && Det.on && t - Det.lastT >= 75){ Det.lastT = t; Det.frame(); if (view === 'cam') drawCamView(); }
+  else if (screen === 'game' && Det.on && t - Det.lastT >= 75){ Det.lastT = t; Det.frame(); const pip = $('camPip'); if (view === 'cam'){ pip.hidden = true; drawCamView(); } else { pip.hidden = false; drawCamView('camPip'); } }
 }
 requestAnimationFrame(loop);
 
@@ -1339,5 +1359,6 @@ function boot(d){
 hot?.ready ? hot.ready(boot) : boot(hot?.data ?? {});
 }
 </script>
+<canvas id="camPip" hidden aria-label="Kamerabild" style="position:fixed;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));width:min(30vw,260px);border:2px solid #ffd23f;border-radius:10px;background:#000;z-index:6;cursor:pointer"></canvas>
 </body>
 </html>
