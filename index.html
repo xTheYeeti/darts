@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Darts-Zähler</title>
+<meta name="claude:search" content="Darts-Zähler fürs Handy: Die Kamera beobachtet die Dartscheibe, erkennt, wo jeder Pfeil steckt, und zieht die Punkte von 501 ab. Spieler tragen ihre Namen ein und spielen Legs und Sets mit Double Out, Checkout-Vorschlägen und Statistik. Dunkle Anzeigetafel mit Dartscheiben-Grafik; geht auch mit manueller Eingabe oder einer simulierten Demo-Kamera.">
+<meta name="theme-color" content="#0f1211">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Darts">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0f1211;--panel:#181c1a;--panel2:#242926;--ink:#f2ead8;--mute:#a7a293;--line:#323832;--red:#e3352e;--green:#2fa566;--amber:#eba53a;--num:'Barlow Condensed','Arial Narrow',system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{height:100%}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,-apple-system,'Segoe UI',sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+[hidden]{display:none!important}
+h1,h2,h3{font-family:var(--num);font-weight:700;line-height:1.05;margin:0}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.38;cursor:default}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:10px;min-height:46px;padding:0 12px;width:100%}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--red);min-height:44px}
+.btn{min-height:48px;padding:0 16px;border-radius:12px;background:var(--panel2);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center;line-height:1.15}
+.btn.pri{background:var(--red);color:#fff}
+.btn.line{background:none;border:1px solid var(--line)}
+#vid{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+
+/* Start */
+#setup{min-height:100vh;min-height:100dvh}
+.hero{position:relative;overflow:hidden;min-height:max(300px,42vh);display:flex;align-items:flex-end;padding:24px 20px 26px;background:radial-gradient(110% 90% at 80% 35%,#202823 0,#0f1211 68%)}
+.hero-board{position:absolute;width:min(96vmin,600px);aspect-ratio:1;right:min(-22vmin,-60px);top:max(-16vmin,-110px);transform:rotate(-9deg);filter:drop-shadow(0 22px 40px rgba(0,0,0,.65))}
+.hero-board svg{width:100%;height:100%;display:block}
+.hero-text{position:relative;max-width:440px;text-shadow:0 2px 14px #000,0 0 30px #000}
+.hero h1{font-size:clamp(44px,12vw,72px)}
+.hero p{margin:8px 0 0;max-width:24ch;font-size:18px}
+.sbody{max-width:640px;margin:0 auto;padding:16px 16px 130px;display:grid;gap:14px}
+.card{background:var(--panel);border-radius:18px;padding:16px}
+.card h2{font-size:26px;margin-bottom:10px}
+.prow{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.pnum{font:700 22px var(--num);width:1.3em;color:var(--mute);text-align:center;flex:none}
+.x{width:46px;height:46px;border-radius:10px;background:var(--panel2);font-size:24px;flex:none}
+.field{display:flex;align-items:center;justify-content:space-between;gap:10px 12px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.card h2+.field{border-top:0}
+.field>span{font-weight:600}
+.field small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+.seg{display:flex;background:var(--panel2);border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;min-height:42px;padding:0 12px;border-radius:9px;font-weight:600;color:var(--mute);white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.step{display:flex;align-items:center;gap:4px}
+.step button{width:44px;height:44px;border-radius:10px;background:var(--panel2);font-size:22px;font-weight:600}
+.step output{min-width:2.4ch;text-align:center;font:700 26px var(--num)}
+.hint{color:var(--mute);font-size:15px;margin:10px 0 0}
+.err{background:#3a1715;border:1px solid var(--red);border-radius:14px;padding:12px 14px}
+.err p{margin:0 0 10px}
+details.tips{margin-top:10px;border-top:1px solid var(--line)}
+details.tips summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+details.tips ul{margin:4px 0 0;padding-left:20px;color:var(--mute)}
+details.tips li{margin-bottom:6px}
+.startbar{position:fixed;left:0;right:0;bottom:0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(rgba(15,18,17,0),var(--bg) 40%);display:flex;gap:10px;justify-content:center;z-index:5}
+.startbar .btn{min-height:58px;font-size:19px;flex:1;max-width:300px}
+
+/* Kalibrierung */
+#calib{height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.topbar{display:flex;align-items:center;gap:12px;padding:8px 12px}
+.topbar h2{font-size:24px;flex:1}
+#calStage{position:relative;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#calCanvas{display:block;touch-action:none}
+.calp{background:var(--panel);padding:12px 16px 16px;display:grid;gap:10px}
+.calstep{display:flex;gap:12px;align-items:center}
+.mini{width:84px;height:84px;flex:none}
+.mini svg{width:100%;height:100%;display:block}
+.calstep p{margin:0}
+.calrow{display:flex;gap:8px;flex-wrap:wrap}
+.calrow .btn{flex:1 1 auto}
+@media (orientation:landscape) and (min-width:600px){#calib{grid-template-columns:minmax(0,1fr) 330px;grid-template-rows:auto minmax(0,1fr)}#calib .topbar{grid-column:1/-1}.calp{align-content:start;overflow:auto}}
+
+/* Spiel */
+#game{height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);grid-auto-rows:auto;gap:10px;padding:8px 10px 10px}
+.gbar{display:flex;align-items:center;gap:8px}
+#minfo{flex:1;font:600 19px var(--num);color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status{display:flex;align-items:center;gap:8px;padding:0 12px;min-height:38px;border-radius:99px;background:var(--panel2);font-weight:600;font-size:15px;white-space:nowrap}
+.status i{width:10px;height:10px;border-radius:50%;background:var(--mute);flex:none}
+.status.ok i{background:var(--green)}.status.busy i{background:var(--amber)}.status.err i{background:var(--red)}
+.status.pull{background:var(--amber);color:#1a1405}.status.pull i{background:#1a1405}
+.ibtn{width:44px;height:44px;border-radius:12px;background:var(--panel2);display:grid;place-items:center;flex:none}
+.gmain{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:10px;min-height:0}
+.cur{background:var(--panel);border-radius:20px;padding:12px 16px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n n" "r v" "d d" "t t";align-content:center;column-gap:12px;min-height:0;overflow:hidden}
+.cname{grid-area:n;display:flex;justify-content:space-between;align-items:baseline;gap:10px;font:600 clamp(24px,6vmin,44px)/1.1 var(--num)}
+.cname span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cname span:last-child{color:var(--mute);font-size:.7em;white-space:nowrap}
+.crest{grid-area:r;align-self:center;font:700 min(30vw,19vh)/.95 var(--num);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.cur.bust .crest{color:var(--red)}.cur.co .crest{color:var(--green)}
+.darts{grid-area:d;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.dart{min-height:clamp(54px,8.5vmin,86px);border-radius:12px;background:var(--panel2);display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 clamp(26px,6.5vmin,46px)/1 var(--num)}
+.dart small{font:500 13px/1.2 Barlow,sans-serif;color:var(--mute);margin-top:4px}
+.dart.empty{background:none;border:2px dashed var(--line);color:var(--mute);font-size:19px;font-weight:600}
+.dart.dead{opacity:.35;text-decoration:line-through}
+.tline{grid-area:t;display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:10px;font:600 clamp(19px,4.6vmin,32px)/1.1 var(--num)}
+#coHint{color:var(--green);text-align:right;word-spacing:.25em}
+.view{grid-area:v;align-self:center;position:relative;width:clamp(110px,34vmin,300px);aspect-ratio:1;border-radius:14px;overflow:hidden;padding:0;cursor:default}
+.view.tog{cursor:pointer}
+#bview,#camCv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#bview svg{width:100%;height:100%;display:block}
+#camCv{object-fit:contain;background:#000}
+.vlab{position:absolute;right:6px;bottom:6px;font-size:13px;font-weight:600;line-height:1.4;background:rgba(0,0,0,.65);color:#fff;padding:1px 8px;border-radius:99px}
+#simbar{display:flex;gap:6px;align-items:center}#simbar b{font-size:14px;color:var(--mute)}
+#simbar select{min-height:44px;width:auto;flex:1 1 0;font-size:15px}
+#simbar .btn{min-height:44px;flex:1 1 0;padding:0 8px;font-size:14px}
+#plist{list-style:none;margin:0;padding:0;display:flex;gap:6px;overflow:auto;min-height:0;scrollbar-width:thin}#plist li{flex:1 0 150px}.solo #plist{display:none}
+#plist li{background:var(--panel);border-radius:14px;padding:6px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;border:2px solid transparent}
+#plist li.on{border-color:var(--red)}
+.pn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr{font:700 clamp(26px,5.5vmin,44px)/1 var(--num);grid-row:span 2;font-variant-numeric:tabular-nums}
+.pm{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gact{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px}
+.gact .btn{min-height:58px;font-size:17px}
+@media (orientation:landscape){
+ .gmain{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+ .solo .gmain{grid-template-columns:minmax(0,1fr)}
+ #plist{flex-direction:column}#plist li{flex:none}
+ .cur{grid-template-areas:"n v" "r v" "t v" "d d";padding:8px 14px 10px;align-content:start}
+ .crest{font-size:min(15vw,25vh)}
+ .view{width:clamp(100px,32vmin,300px)}
+ .tline{margin-top:4px}
+ .dart{min-height:46px}
+ .gact .btn{min-height:50px}
+}
+
+/* Overlays */
+.sheet{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:10px}
+.sheet>div{background:var(--panel);border-radius:20px;width:min(560px,100%);max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);overflow:auto;padding:14px 14px 16px}
+.shead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.shead h3{font-size:26px}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px}
+.grid button{min-height:50px;border-radius:10px;background:var(--panel2);font:700 23px var(--num)}
+.grid .s2{grid-column:span 2}.grid .s3{grid-column:span 3}
+.grid .del{background:#3a1715;color:#ffb4ae;font:600 16px Barlow,sans-serif}
+.mlist{display:grid;gap:8px}
+.mlist .btn{justify-content:flex-start}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;color:var(--mute);font-weight:500}
+thead th{font:600 20px var(--num);color:var(--ink)}
+#banner{position:fixed;inset:0;z-index:45;display:grid;place-items:center;background:rgba(0,0,0,.72);padding:16px}
+#banner>div{background:var(--red);color:#fff;border-radius:24px;padding:26px 22px;text-align:center;width:min(520px,100%);display:grid;gap:10px}
+#banner h2{font-size:clamp(54px,14vw,96px)}
+#banner p{margin:0;font-size:19px}
+#banner .btn{background:#fff;color:#7a120e;min-height:56px;font-size:18px}
+#banner .btn.line{background:none;color:#fff;border-color:rgba(255,255,255,.6)}
+#toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;z-index:60;width:max-content;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+@media (orientation:landscape){.sheet{align-items:center}.grid button{min-height:42px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<video id="vid" muted playsinline></video>
+
+<section id="setup">
+  <header class="hero">
+    <div class="hero-board" id="heroBoard"></div>
+    <div class="hero-text">
+      <h1>Darts-Zähler</h1>
+      <p>Die Handykamera erkennt jeden Pfeil und zieht die Punkte automatisch ab.</p>
+    </div>
+  </header>
+  <div class="sbody">
+    <div id="setupErr" class="err" hidden><p id="setupErrText"></p><button class="btn" id="errManual">Ohne Kamera spielen</button></div>
+    <section class="card">
+      <h2>Spieler</h2>
+      <div id="pins"></div>
+      <button class="btn line" id="addP">+ Spieler hinzufügen</button>
+    </section>
+    <section class="card">
+      <h2>Spiel</h2>
+      <div class="field"><span>Startpunkte</span><div class="seg" data-k="start"><button data-v="301">301</button><button data-v="501">501</button><button data-v="701">701</button></div></div>
+      <div class="field"><span>Finish</span><div class="seg" data-k="dbl"><button data-v="1">Double Out</button><button data-v="0">Straight Out</button></div></div>
+      <div class="field"><span>Legs zum Sieg<small>pro Set („First to“)</small></span><div class="step" data-k="legs" data-min="1" data-max="11"><button data-d="-1" aria-label="Weniger Legs">−</button><output></output><button data-d="1" aria-label="Mehr Legs">+</button></div></div>
+      <div class="field"><span>Sets zum Sieg<small>1 = ohne Sets</small></span><div class="step" data-k="sets" data-min="1" data-max="7"><button data-d="-1" aria-label="Weniger Sets">−</button><output></output><button data-d="1" aria-label="Mehr Sets">+</button></div></div>
+      <div class="field"><span>Sprachansage &amp; Ton</span><div class="seg" data-k="speech"><button data-v="1">An</button><button data-v="0">Aus</button></div></div>
+    </section>
+    <section class="card">
+      <h2>Zählen per</h2>
+      <div class="seg" data-k="mode"><button data-v="camera">Kamera</button><button data-v="manual">Manuell</button><button data-v="demo">Demo</button></div>
+      <p class="hint" id="modeHint"></p>
+      <details class="tips">
+        <summary>Tipps zum Aufbau</summary>
+        <ul>
+          <li>Handy auf ein Stativ, etwa 40–60 cm vor die Scheibe und 40–60 cm seitlich daneben, ungefähr auf Höhe des Bulls. So sieht die Kamera die Pfeile von der Seite und steht nicht in der Wurfbahn.</li>
+          <li>Die ganze Scheibe muss im Bild sein. Nach dem Einrichten darf sich das Handy nicht mehr bewegen.</li>
+          <li>Helles, gleichmäßiges Licht (z. B. ein LED-Ring um das Board) verhindert Schatten und Fehlerkennungen.</li>
+          <li>Nach der Aufnahme einfach die Pfeile ziehen: Ist das Board leer, ist der nächste Spieler dran.</li>
+          <li>Falsch erkannt? Tippe auf den Dart in der Anzeige und wähle das richtige Feld.</li>
+        </ul>
+      </details>
+    </section>
+  </div>
+  <div class="startbar"><button class="btn line" id="resumeBtn" hidden>Fortsetzen</button><button class="btn pri" id="startBtn">Spiel starten</button></div>
+</section>
+
+<section id="calib" hidden>
+  <div class="topbar"><button class="btn line" id="calBack">Zurück</button><h2>Kamera einrichten</h2></div>
+  <div id="calStage"><canvas id="calCanvas" aria-label="Kamerabild: hier die vier Kalibrierpunkte antippen"></canvas></div>
+  <div class="calp">
+    <div class="calstep"><div class="mini" id="calMini"></div><p id="calText"></p></div>
+    <select id="camSel" aria-label="Kamera wählen" hidden></select>
+    <div class="calrow"><button class="btn line" id="calReset">Punkte neu</button><button class="btn line" id="calAuto" hidden>Automatisch</button><button class="btn pri" id="calDone" disabled>Fertig</button></div>
+  </div>
+</section>
+
+<section id="game" hidden>
+  <div class="gbar">
+    <div id="minfo"></div>
+    <div class="status" id="status"><i></i><span></span></div>
+    <button class="ibtn" id="menuBtn" aria-label="Menü"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+  <div class="gmain">
+    <div class="cur" id="cur">
+      <div class="cname"><span id="cName"></span><span id="cLegs"></span></div>
+      <div class="crest" id="cRest"></div>
+      <button class="view" id="view" aria-label="Ansicht: Board mit Treffern"><div id="bview"></div><canvas id="camCv" hidden></canvas><span class="vlab" id="vlab" hidden></span></button>
+      <div class="darts" id="darts"></div>
+      <div class="tline"><span id="tSum"></span><span id="coHint"></span></div>
+    </div>
+    <ol id="plist"></ol>
+  </div>
+  <div id="simbar" hidden>
+    <b>Demo</b>
+    <select id="simTarget" aria-label="Ziel für den Demo-Wurf"><option>T20</option><option>T19</option><option>D20</option><option>D16</option><option>Bull</option><option>Zufall</option></select>
+    <button class="btn" id="simThrow">Wurf</button><button class="btn" id="simPull">Darts ziehen</button>
+  </div>
+  <div class="gact"><button class="btn" id="undoBtn">Rückgängig</button><button class="btn" id="addBtn">Dart eingeben</button><button class="btn pri" id="nextBtn">Weiter</button></div>
+</section>
+
+<div class="sheet" id="picker" hidden><div role="dialog" aria-modal="true" aria-labelledby="pkTitle">
+  <div class="shead"><h3 id="pkTitle"></h3><button class="btn line" data-close>Schließen</button></div>
+  <div class="seg" id="pkMult"><button data-m="1">Single</button><button data-m="2">Double</button><button data-m="3">Triple</button></div>
+  <div class="grid" id="pkGrid"></div>
+</div></div>
+
+<div class="sheet" id="menu" hidden><div role="dialog" aria-modal="true" aria-labelledby="mnTitle">
+  <div class="shead"><h3 id="mnTitle">Menü</h3><button class="btn line" data-close>Schließen</button></div>
+  <div class="mlist">
+    <button class="btn" id="mStats">Statistik</button>
+    <button class="btn" id="mCalib">Kamera neu einrichten</button>
+    <button class="btn" id="mRebase">Board ist leer: Referenzbild neu aufnehmen</button>
+    <button class="btn" id="mDiag"></button>
+    <label class="field" id="mSensF"><span>Empfindlichkeit<small>höher = erkennt mehr, aber auch mehr Fehlalarme</small></span><input type="range" id="mSens" min="0.6" max="1.6" step="0.1"></label>
+    <button class="btn" id="mSpeech"></button>
+    <button class="btn" id="mEnd">Spiel beenden</button>
+  </div>
+</div></div>
+
+<div class="sheet" id="stats" hidden><div role="dialog" aria-modal="true" aria-labelledby="stTitle">
+  <div class="shead"><h3 id="stTitle">Statistik</h3><button class="btn line" data-close>Schließen</button></div>
+  <div class="scroll" id="stBody"></div>
+  <div class="calrow" id="stEnd" hidden style="margin-top:14px"><button class="btn" id="stNew">Neues Spiel</button><button class="btn pri" id="stRematch">Revanche</button></div>
+</div></div>
+
+<div id="banner" hidden><div><h2 id="bnTitle">Game Shot!</h2><p id="bnText"></p><p id="bnSub"></p><button class="btn" id="bnNext">Nächstes Leg</button><button class="btn line" id="bnUndo">Rückgängig</button></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+'use strict';
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} },
+  del(k){ try { localStorage.removeItem(k); } catch(e){} }
+};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rad = d => d*Math.PI/180;
+const fmt1 = v => v.toFixed(1).replace('.', ',');
+let toastT = 0;
+function toast(msg, ms = 2600){ const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
+
+/* ===== Dartscheibe (Maße in mm, y nach oben) ===== */
+const NUMS = [20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+const R = {bull:6.35, outer:15.9, tIn:99, tOut:107, dIn:162, dOut:170};
+function hitAt(x, y){
+  const r = Math.hypot(x, y);
+  if (r <= R.bull) return {n:25, m:2};
+  if (r <= R.outer) return {n:25, m:1};
+  if (r > R.dOut) return {n:0, m:0};
+  const a = Math.atan2(y, x)*180/Math.PI;
+  const n = NUMS[Math.floor((((99 - a) % 360) + 360) % 360 / 18) % 20];
+  return {n, m: r >= R.dIn ? 2 : (r >= R.tIn && r <= R.tOut) ? 3 : 1};
+}
+const score = d => d.n*d.m;
+const label = d => !d.m ? 'Miss' : d.n === 25 ? (d.m === 2 ? 'Bull' : '25') : (d.m === 3 ? 'T' : d.m === 2 ? 'D' : '') + d.n;
+function segPos(d){
+  if (!d.m) return null;
+  if (d.n === 25) return d.m === 2 ? [0, 0] : [0, 11];
+  const a = rad(90 - 18*NUMS.indexOf(d.n)), r = d.m === 3 ? 103 : d.m === 2 ? 166 : 132;
+  return [r*Math.cos(a), r*Math.sin(a)];
+}
+function boardSVG(){
+  const pt = (r, a) => (r*Math.cos(rad(a))).toFixed(2) + ' ' + (-r*Math.sin(rad(a))).toFixed(2);
+  const ring = (r1, r2, a1, a2, c) => `<path d="M${pt(r2,a1)}A${r2} ${r2} 0 0 0 ${pt(r2,a2)}L${pt(r1,a2)}A${r1} ${r1} 0 0 1 ${pt(r1,a1)}Z" fill="${c}"/>`;
+  let s = '<svg viewBox="-230 -230 460 460" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dartscheibe"><circle r="228" fill="#0b0b0b"/>', nums = '', w = '';
+  NUMS.forEach((n, i) => {
+    const c = 90 - 18*i, a1 = c - 9, a2 = c + 9, ev = i % 2 === 0;
+    const sf = ev ? '#1e1e1c' : '#ecdfbd', rf = ev ? '#d8312b' : '#1f9157';
+    s += ring(R.dIn, R.dOut, a1, a2, rf) + ring(R.tOut, R.dIn, a1, a2, sf) + ring(R.tIn, R.tOut, a1, a2, rf) + ring(R.outer, R.tIn, a1, a2, sf);
+    nums += `<text x="${(198*Math.cos(rad(c))).toFixed(1)}" y="${(-198*Math.sin(rad(c))).toFixed(1)}">${n}</text>`;
+  });
+  s += `<circle r="${R.outer}" fill="#1f9157"/><circle r="${R.bull}" fill="#d8312b"/>`;
+  for (const r of [R.dOut, R.dIn, R.tOut, R.tIn, R.outer, R.bull]) w += `<circle r="${r}"/>`;
+  for (let i = 0; i < 20; i++) w += `<path d="M${pt(R.outer, 9 + 18*i)}L${pt(R.dOut, 9 + 18*i)}"/>`;
+  s += `<g fill="none" stroke="#c9c3b3" stroke-opacity=".55" stroke-width="1">${w}</g>`;
+  s += `<g fill="#efe4c6" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="600" font-size="27" text-anchor="middle" dominant-baseline="central">${nums}</g>`;
+  return s + '<g class="mark"></g><g class="hits"></g></svg>';
+}
+
+/* ===== Checkout-Wege ===== */
+const DARTS = [];
+for (let n = 1; n <= 20; n++) for (let m = 1; m <= 3; m++) DARTS.push({n, m});
+DARTS.push({n:25, m:1}, {n:25, m:2});
+const DPREF = [20,16,18,8,12,10,14,4,6,2,25,19,17,15,13,11,9,7,5,3,1];
+const TPREF = {20:0, 19:1, 18:2, 17:3, 16:3, 15:5, 14:6};
+const setupCost = d => d.m === 1 ? (d.n === 25 ? 3 : 1) : d.m === 3 ? (TPREF[d.n] ?? 8) : (d.n === 25 ? 6 : 12);
+const coMemo = new Map();
+function checkout(rest, left, dbl){
+  if (left < 1 || rest < (dbl ? 2 : 1) || rest > (dbl ? 170 : 180)) return null;
+  const key = rest + '/' + left + '/' + (dbl ? 1 : 0);
+  if (coMemo.has(key)) return coMemo.get(key);
+  const fin = dbl ? DARTS.filter(d => d.m === 2) : DARTS;
+  const fc = d => dbl ? DPREF.indexOf(d.n)*2 : setupCost(d);
+  let best = null, bc = Infinity;
+  const take = (seq, c) => { if (c < bc){ bc = c; best = seq; } };
+  for (const f of fin){
+    const r1 = rest - score(f);
+    if (r1 === 0) take([f], 100 + fc(f));
+    if (left < 2 || r1 <= 0) continue;
+    for (const a of DARTS){
+      const r2 = r1 - score(a);
+      if (r2 === 0) take([a, f], 200 + setupCost(a) + fc(f));
+      if (left < 3 || r2 <= 0) continue;
+      for (const b of DARTS) if (score(b) === r2) take([a, b, f], 300 + setupCost(a) + setupCost(b) + fc(f));
+    }
+  }
+  if (best && best.length === 3){
+    const [a, b] = best;
+    if (setupCost(b) < setupCost(a) || (setupCost(b) === setupCost(a) && score(b) > score(a))) best = [b, a, best[2]];
+  }
+  const res = best ? best.map(label) : null;
+  coMemo.set(key, res);
+  return res;
+}
+
+/* ===== Homographie (Board-mm <-> Kamerapixel) ===== */
+function solve(A, b){
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++){
+    let p = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    [M[c], M[p]] = [M[p], M[c]];
+    const v = M[c][c];
+    if (Math.abs(v) < 1e-12) return null;
+    for (let r = 0; r < n; r++) if (r !== c){ const f = M[r][c]/v; if (f) for (let k = c; k <= n; k++) M[r][k] -= f*M[c][k]; }
+  }
+  return M.map((r, i) => r[n]/r[i]);
+}
+function homography(src, dst){
+  const A = [], b = [];
+  for (let i = 0; i < 4; i++){
+    const [x, y] = src[i], [u, v] = dst[i];
+    A.push([x, y, 1, 0, 0, 0, -u*x, -u*y]); b.push(u);
+    A.push([0, 0, 0, x, y, 1, -v*x, -v*y]); b.push(v);
+  }
+  const h = solve(A, b);
+  return h ? [...h, 1] : null;
+}
+function hApply(h, x, y){ const w = h[6]*x + h[7]*y + h[8]; return [(h[0]*x + h[1]*y + h[2])/w, (h[3]*x + h[4]*y + h[5])/w]; }
+function hInv(h){
+  const [a, b, c, d, e, f, g, i, j] = h;
+  const A = e*j - f*i, B = -(d*j - f*g), C = d*i - e*g, det = a*A + b*B + c*C;
+  return [A, -(b*j - c*i), b*f - c*e, B, a*j - c*g, -(a*f - c*d), C, -(a*i - b*g), a*e - b*d].map(v => v/det);
+}
+// Ungefähre Kameraposition aus der Homographie (Brennweite geschätzt), in Board-mm.
+function cameraPose(h, w, ht){
+  const cx = w/2, cy = ht/2;
+  const H = [h[0]-cx*h[6], h[1]-cx*h[7], h[2]-cx*h[8], h[3]-cy*h[6], h[4]-cy*h[7], h[5]-cy*h[8], h[6], h[7], h[8]];
+  const [a1, a2, a3, b1, b2, b3, c1, c2, c3] = H;
+  const M = Math.max(w, ht), cands = [];
+  const f1 = -(a1*a2 + b1*b2)/(c1*c2); if (isFinite(f1) && f1 > 0) cands.push(Math.sqrt(f1));
+  const f2 = (a1*a1 + b1*b1 - a2*a2 - b2*b2)/(c2*c2 - c1*c1); if (isFinite(f2) && f2 > 0) cands.push(Math.sqrt(f2));
+  const ok = cands.filter(v => v > 0.35*M && v < 2.5*M);
+  const f = ok.length ? ok.reduce((s, v) => s + v, 0)/ok.length : 0.75*M;
+  const B1 = [a1/f, b1/f, c1], B2 = [a2/f, b2/f, c2], B3 = [a3/f, b3/f, c3];
+  let L = 2/(Math.hypot(...B1) + Math.hypot(...B2));
+  if (B3[2]*L < 0) L = -L;
+  const r1 = B1.map(v => v*L), r2 = B2.map(v => v*L), t = B3.map(v => v*L);
+  const r3 = [r1[1]*r2[2] - r1[2]*r2[1], r1[2]*r2[0] - r1[0]*r2[2], r1[0]*r2[1] - r1[1]*r2[0]];
+  const dot = (p, q) => p[0]*q[0] + p[1]*q[1] + p[2]*q[2];
+  return {f, C: [-dot(r1, t), -dot(r2, t), -dot(r3, t)]};
+}
+function drawWire(c, map){
+  c.beginPath();
+  for (const rr of [R.dOut, R.dIn, R.tOut, R.tIn, R.outer, R.bull]){
+    for (let k = 0; k <= 72; k++){ const a = k/72*Math.PI*2, [x, y] = map(rr*Math.cos(a), rr*Math.sin(a)); k ? c.lineTo(x, y) : c.moveTo(x, y); }
+  }
+  for (let i = 0; i < 20; i++){
+    const a = rad(9 + 18*i), [x1, y1] = map(R.outer*Math.cos(a), R.outer*Math.sin(a)), [x2, y2] = map(R.dOut*Math.cos(a), R.dOut*Math.sin(a));
+    c.moveTo(x1, y1); c.lineTo(x2, y2);
+  }
+  c.stroke();
+}
+
+/* ===== Ton & Sprache ===== */
+let actx = null, deVoice = null;
+function unlockAudio(){
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch(e){}
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch(e){}
+}
+function beep(f = 880){
+  if (!S?.cfg.speech || !actx) return;
+  try {
+    const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.15);
+  } catch(e){}
+}
+function say(txt){
+  if (!S?.cfg.speech || !window.speechSynthesis) return;
+  try {
+    if (!deVoice) deVoice = speechSynthesis.getVoices().find(v => /^de/i.test(v.lang)) || null;
+    const u = new SpeechSynthesisUtterance(txt); u.lang = 'de-DE'; if (deVoice) u.voice = deVoice;
+    speechSynthesis.speak(u);
+  } catch(e){}
+}
+
+/* ===== Bildschirm anlassen ===== */
+let wake = null;
+async function keepAwake(){ try { if ('wakeLock' in navigator && !wake){ wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch(e){} }
+function releaseWake(){ try { wake?.release(); } catch(e){} wake = null; }
+
+/* ===== Spielstand ===== */
+let S = null, undoStack = [], statsShown = false, screen = 'setup', view = 'board', detState = 'off';
+const emptyStats = () => ({pts:0, darts:0, p9:0, d9:0, hi:0, n180:0, n140:0, n100:0, hiCo:0, co:0, atD:0, best:0, lw:0});
+function newMatch(cfg){
+  const n = cfg.names.length;
+  return {cfg, players: cfg.names.map(name => ({name, legs:0, sets:0, last:null, st: emptyStats()})),
+    setNo:1, legNo:1, legStart:0, setStart:0, cur:0, scores: Array(n).fill(cfg.start), turn: [],
+    visits: Array(n).fill(0), legDarts: Array(n).fill(0), phase: 'play', lastLeg: null};
+}
+const save = () => { if (S) store.set('dz.game', S); };
+function snap(){ undoStack.push(JSON.stringify(S)); if (undoStack.length > 300) undoStack.shift(); }
+function undo(){
+  if (!undoStack.length) return;
+  S = JSON.parse(undoStack.pop());
+  if (S.phase !== 'match') statsShown = false;
+  try { speechSynthesis.cancel(); } catch(e){}
+  save(); renderGame(); toast('Rückgängig gemacht');
+}
+function turnInfo(){
+  const start = S.scores[S.cur], dbl = S.cfg.dbl;
+  let rest = start, sum = 0;
+  for (let i = 0; i < S.turn.length; i++){
+    const d = S.turn[i], r = rest - score(d);
+    if (r < 0 || (dbl && r === 1) || (r === 0 && dbl && d.m !== 2)) return {bust:true, at:i, rest:start, sum:0, done:true};
+    rest = r; sum += score(d);
+    if (r === 0) return {checkout:true, at:i, rest:0, sum, done:true};
+  }
+  return {rest, sum, done: S.turn.length >= 3};
+}
+function announceTurn(ti){
+  if (ti.bust) say('Überworfen');
+  else if (ti.checkout) say('Game Shot!');
+  else say(ti.sum === 180 ? 'Hundertachtzig!' : ti.sum === 0 ? 'Kein Score' : String(ti.sum));
+}
+function announceNext(){
+  const p = S.players[S.cur], rest = S.scores[S.cur], co = checkout(rest, 3, S.cfg.dbl);
+  if (S.players.length > 1) say(p.name + (co ? ', du brauchst ' + rest : ''));
+  else if (co) say('Du brauchst ' + rest);
+}
+function addDart(d){
+  if (!S || S.phase !== 'play') return;
+  if (turnInfo().done) commitTurn();
+  if (S.phase !== 'play') return;
+  snap(); S.turn.push(d); save();
+  const ti = turnInfo();
+  beep(ti.bust ? 260 : 880);
+  if (ti.done) announceTurn(ti);
+  renderGame();
+}
+function setDart(i, d){
+  if (!S || S.phase !== 'play' || i < 0 || i >= S.turn.length) return;
+  snap();
+  if (d) S.turn[i] = d; else S.turn.splice(i, 1);
+  save();
+  const ti = turnInfo();
+  if (ti.done) announceTurn(ti);
+  renderGame();
+}
+function commitTurn(){
+  if (!S || S.phase !== 'play') return;
+  snap();
+  const ti = turnInfo(), i = S.cur, p = S.players[i], st = p.st, dbl = S.cfg.dbl;
+  const end = (ti.bust || ti.checkout) ? ti.at + 1 : 3, darts = S.turn.slice(0, end);
+  while (darts.length < end) darts.push({n:0, m:0});
+  let r = S.scores[i];
+  for (const d of darts){ if (dbl && (r === 50 || (r <= 40 && r % 2 === 0))) st.atD++; r -= score(d); }
+  const pts = ti.bust ? 0 : ti.sum, nd = darts.length;
+  st.pts += pts; st.darts += nd;
+  if (S.visits[i] < 3){ st.p9 += pts; st.d9 += nd; }
+  S.visits[i]++; S.legDarts[i] += nd;
+  st.hi = Math.max(st.hi, pts);
+  if (pts === 180) st.n180++; else if (pts >= 140) st.n140++; else if (pts >= 100) st.n100++;
+  p.last = ti.bust ? 'Bust' : String(pts);
+  if (ti.checkout){
+    st.co++; st.lw++; st.hiCo = Math.max(st.hiCo, pts);
+    const ld = S.legDarts[i];
+    if (!st.best || ld < st.best) st.best = ld;
+    S.scores[i] = 0; S.turn = [];
+    legWon(i, pts, ld);
+  } else {
+    if (!ti.bust) S.scores[i] = ti.rest;
+    S.turn = [];
+    S.cur = (i + 1) % S.players.length;
+    announceNext();
+  }
+  save(); renderGame();
+}
+function legWon(i, pts, ld){
+  const p = S.players[i], c = S.cfg;
+  p.legs++;
+  let setWon = false, matchWon = false;
+  if (p.legs >= c.legs){ if (c.sets > 1){ p.sets++; setWon = true; matchWon = p.sets >= c.sets; } else matchWon = true; }
+  S.lastLeg = {i, pts, ld, setWon, matchWon};
+  S.phase = matchWon ? 'match' : 'leg';
+  say('Game Shot, und ' + (matchWon ? 'das Match' : setWon ? 'das Set' : 'das Leg') + ' für ' + p.name);
+}
+function nextLeg(){
+  if (!S || S.phase !== 'leg') return;
+  snap();
+  const n = S.players.length;
+  if (S.lastLeg.setWon){ S.players.forEach(p => { p.legs = 0; }); S.setNo++; S.legNo = 1; S.setStart = (S.setStart + 1) % n; S.legStart = S.setStart; }
+  else { S.legNo++; S.legStart = (S.legStart + 1) % n; }
+  S.cur = S.legStart; S.scores = Array(n).fill(S.cfg.start); S.turn = [];
+  S.visits = Array(n).fill(0); S.legDarts = Array(n).fill(0);
+  S.players.forEach(p => { p.last = null; });
+  S.phase = 'play'; S.lastLeg = null;
+  save(); renderGame(); announceNext();
+}
+
+/* ===== Spielanzeige ===== */
+const legsText = q => S.cfg.sets > 1 ? `Sets ${q.sets} · Legs ${q.legs}` : `Legs ${q.legs}`;
+const legsShort = q => S.cfg.sets > 1 ? `S${q.sets} L${q.legs}` : `Legs ${q.legs}`;
+const avg = st => st.darts ? fmt1(st.pts/st.darts*3) : '–';
+function renderGame(){
+  if (!S || screen !== 'game') return;
+  const c = S.cfg, ti = turnInfo(), p = S.players[S.cur], play = S.phase === 'play';
+  $('minfo').textContent = `${c.start} ${c.dbl ? 'Double Out' : 'Straight Out'} · ` + (c.sets > 1 ? `Set ${S.setNo} · ` : '') + `Leg ${S.legNo} · First to ${c.legs}`;
+  $('cName').textContent = p.name;
+  $('cLegs').textContent = legsText(p) + ' · Ø ' + avg(p.st);
+  $('cRest').textContent = ti.rest;
+  $('cur').className = 'cur' + (ti.bust ? ' bust' : ti.checkout ? ' co' : '');
+  let h = '';
+  for (let k = 0; k < 3; k++){
+    const d = S.turn[k];
+    if (d){
+      const dead = (ti.bust || ti.checkout) && k > ti.at;
+      h += `<button class="dart${dead ? ' dead' : ''}" data-i="${k}" aria-label="Dart ${k + 1}: ${label(d)}, antippen zum Korrigieren">${label(d)}<small>${score(d)}${d.a ? '' : ' · getippt'}</small></button>`;
+    } else h += `<button class="dart empty" data-i="${k}"${!play || ti.done ? ' disabled' : ''}>Dart ${k + 1}</button>`;
+  }
+  $('darts').innerHTML = h;
+  $('tSum').textContent = ti.bust ? 'Überworfen!' : ti.checkout ? 'Check-out!' : S.turn.length ? `Aufnahme: ${ti.sum}` : (p.last ? `Letzte Aufnahme: ${p.last}` : 'Wirf!');
+  const co = play && !ti.done ? checkout(ti.rest, 3 - S.turn.length, c.dbl) : null;
+  $('coHint').textContent = co ? co.join(' ') : '';
+  $('plist').innerHTML = S.players.map((q, k) => `<li class="${k === S.cur ? 'on' : ''}"><span class="pn">${esc(q.name)}</span><span class="pr">${k === S.cur ? ti.rest : S.scores[k]}</span><span class="pm" title="${legsText(q)}">${legsShort(q)} · Ø ${avg(q.st)}</span></li>`).join('');
+  const g = $('bview').querySelector('.hits');
+  if (g) g.innerHTML = S.turn.map((d, k) => {
+    const pp = d.x != null ? [d.x, d.y] : segPos(d);
+    if (!pp) return '';
+    return `<g transform="translate(${pp[0].toFixed(1)} ${(-pp[1]).toFixed(1)})"><circle r="17" fill="#ffd23f" stroke="#111" stroke-width="4"/><text text-anchor="middle" dominant-baseline="central" font-size="22" font-weight="700" fill="#111" font-family="Barlow Condensed,sans-serif">${k + 1}</text></g>`;
+  }).join('');
+  $('undoBtn').disabled = !undoStack.length;
+  $('addBtn').disabled = !play || !!ti.checkout;
+  $('nextBtn').textContent = S.phase === 'leg' ? 'Nächstes Leg' : S.phase === 'match' ? 'Ergebnis' : 'Weiter';
+  renderStatus();
+  renderBanner();
+  if (S.phase === 'match' && !statsShown){ statsShown = true; openStats(true); }
+}
+function renderStatus(){
+  if (!S) return;
+  const el = $('status'), ti = turnInfo();
+  let v;
+  if (S.phase === 'match') v = ['', 'Spielende'];
+  else if (S.cfg.mode === 'manual') v = ['', 'Manuelle Eingabe'];
+  else if (S.phase !== 'play' || ti.done) v = ['pull', 'Darts ziehen'];
+  else v = ({warm: ['busy', 'Kamera startet …'], ready: ['ok', 'Bereit – wirf!'], moving: ['busy', 'Bewegung …'], warn: ['err', 'Kamera verrutscht?'], off: ['err', 'Kamera aus']})[detState] || ['', ''];
+  el.className = 'status ' + v[0];
+  el.querySelector('span').textContent = v[1];
+}
+function renderBanner(){
+  const b = $('banner');
+  if (!S || S.phase !== 'leg'){ b.hidden = true; return; }
+  const L = S.lastLeg, p = S.players[L.i];
+  $('bnText').textContent = `${p.name} gewinnt ${L.setWon ? 'das Set' : 'das Leg'}`;
+  $('bnSub').textContent = `Finish ${L.pts} · ${L.ld} Darts · ` + S.players.map(q => `${q.name} ${S.cfg.sets > 1 ? q.sets + '/' : ''}${q.legs}`).join(' – ');
+  b.hidden = false;
+}
+function statsHTML(){
+  const ps = S.players;
+  const rows = [
+    ['Average (3 Darts)', st => avg(st)],
+    ['First-9-Average', st => st.d9 ? fmt1(st.p9/st.d9*3) : '–'],
+    ['Höchste Aufnahme', st => st.hi || '–'],
+    ['180er', st => st.n180], ['140+', st => st.n140], ['100+', st => st.n100],
+    ['Höchstes Finish', st => st.hiCo || '–'],
+    S.cfg.dbl && ['Doppelquote', st => st.atD ? Math.round(st.co/st.atD*100) + ' % (' + st.co + '/' + st.atD + ')' : '–'],
+    ['Bestes Leg', st => st.best ? st.best + ' Darts' : '–'],
+    ['Legs gewonnen', st => st.lw],
+    ['Geworfene Darts', st => st.darts]
+  ].filter(Boolean);
+  if (S.cfg.sets > 1) rows.push(['Sets gewonnen', null]);
+  return `<table><thead><tr><th></th>${ps.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>${rows.map(([l, f]) => `<tr><td>${l}</td>${ps.map(p => `<td>${f ? f(p.st) : p.sets}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+function openStats(end){
+  if (!S) return;
+  const fin = S.phase === 'match';
+  $('stTitle').textContent = end && fin ? (S.players.length > 1 ? `${S.players[S.lastLeg.i].name} gewinnt das Match!` : 'Geschafft!') : 'Statistik';
+  $('stBody').innerHTML = statsHTML();
+  $('stEnd').hidden = !fin;
+  $('stats').hidden = false;
+}
+
+/* ===== Eingabe / Korrektur ===== */
+const pk = {i: -1, m: 1};
+function openPicker(i){ if (!S || S.phase !== 'play') return; pk.i = i; pk.m = 1; renderPicker(); $('picker').hidden = false; }
+function renderPicker(){
+  const corr = pk.i >= 0 && pk.i < S.turn.length, ti = turnInfo(), n = S.players.length;
+  $('pkTitle').textContent = corr ? `Dart ${pk.i + 1} korrigieren` : ti.done ? `${S.players[(S.cur + 1) % n].name}: Dart 1` : `${S.players[S.cur].name}: Dart ${S.turn.length + 1}`;
+  $('pkMult').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.m === pk.m)));
+  const pre = pk.m === 3 ? 'T' : pk.m === 2 ? 'D' : '';
+  let g = '';
+  for (let k = 1; k <= 20; k++) g += `<button data-n="${k}">${pre}${k}</button>`;
+  g += `<button data-n="25" data-mm="1">25</button><button data-n="25" data-mm="2">Bull</button><button data-n="0" class="${corr ? 's2' : 's3'}">Miss</button>`;
+  if (corr) g += '<button class="del" data-del="1">Löschen</button>';
+  $('pkGrid').innerHTML = g;
+}
+$('pkMult').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pk.m = +b.dataset.m; renderPicker(); });
+$('pkGrid').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const corr = pk.i >= 0 && pk.i < S.turn.length;
+  if (b.dataset.del){ setDart(pk.i, null); $('picker').hidden = true; return; }
+  const n = +b.dataset.n, d = n === 0 ? {n:0, m:0} : n === 25 ? {n:25, m: +b.dataset.mm} : {n, m: pk.m};
+  if (corr){ setDart(pk.i, d); $('picker').hidden = true; return; }
+  addDart(d); pk.m = 1; pk.i = -1;
+  if (turnInfo().done || S.phase !== 'play') $('picker').hidden = true; else renderPicker();
+});
+$('darts').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; const i = +b.dataset.i; openPicker(i < S.turn.length ? i : -1); });
+$('addBtn').onclick = () => openPicker(-1);
+$('undoBtn').onclick = undo;
+$('nextBtn').onclick = () => { if (!S) return; if (S.phase === 'play') commitTurn(); else if (S.phase === 'leg') nextLeg(); else openStats(true); };
+$('bnNext').onclick = nextLeg;
+$('bnUndo').onclick = undo;
+document.querySelectorAll('.sheet').forEach(sh => sh.addEventListener('click', e => { if (e.target === sh || e.target.closest('[data-close]')) sh.hidden = true; }));
+addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.sheet').forEach(sh => { sh.hidden = true; }); });
+
+/* ===== Menü ===== */
+let endArm = false;
+function renderMenu(){
+  const cam = S && S.cfg.mode !== 'manual';
+  for (const id of ['mCalib', 'mRebase', 'mDiag', 'mSensF']) $(id).hidden = !cam;
+  $('mDiag').textContent = 'Erkennung im Kamerabild zeigen: ' + (Det.diag ? 'an' : 'aus');
+  $('mSpeech').textContent = 'Sprachansage & Ton: ' + (S?.cfg.speech ? 'an' : 'aus');
+  $('mSens').value = Det.sens;
+  $('mEnd').textContent = 'Spiel beenden'; endArm = false;
+}
+$('menuBtn').onclick = () => { renderMenu(); $('menu').hidden = false; };
+$('mStats').onclick = () => { $('menu').hidden = true; openStats(false); };
+$('mCalib').onclick = () => { $('menu').hidden = true; openCalib(); };
+$('mRebase').onclick = () => { $('menu').hidden = true; Det.reset(); toast('Board leer lassen – neues Referenzbild wird aufgenommen'); };
+$('mDiag').onclick = () => { Det.diag = !Det.diag; if (Det.diag) setView('cam'); renderMenu(); };
+$('mSens').oninput = e => { Det.sens = +e.target.value; store.set('dz.sens', Det.sens); };
+$('mSpeech').onclick = () => { S.cfg.speech = !S.cfg.speech; if (S.cfg.speech) unlockAudio(); save(); renderMenu(); };
+$('mEnd').onclick = () => { if (!endArm){ endArm = true; $('mEnd').textContent = 'Wirklich beenden? Nochmal tippen'; return; } $('menu').hidden = true; endGame(); };
+$('stRematch').onclick = () => { S = newMatch(S.cfg); undoStack = []; statsShown = false; save(); $('stats').hidden = true; renderGame(); announceNext(); };
+$('stNew').onclick = () => { $('stats').hidden = true; endGame(); };
+function setView(v){
+  const cam = !!S && S.cfg.mode !== 'manual';
+  view = cam ? v : 'board';
+  $('bview').hidden = view !== 'board'; $('camCv').hidden = view !== 'cam';
+  $('vlab').hidden = !cam; $('vlab').textContent = view === 'cam' ? 'Kamera' : 'Board';
+  $('view').classList.toggle('tog', cam);
+  $('view').setAttribute('aria-label', cam ? `Ansicht: ${view === 'cam' ? 'Kamerabild' : 'Board mit Treffern'} – antippen zum Wechseln` : 'Board mit Treffern');
+}
+$('view').onclick = () => { if (S && S.cfg.mode !== 'manual') setView(view === 'cam' ? 'board' : 'cam'); };
+
+/* ===== Demo-Kamera (simuliertes Board) ===== */
+const v3s = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+const v3n = a => { const l = Math.hypot(a[0], a[1], a[2]); return [a[0]/l, a[1]/l, a[2]/l]; };
+const v3x = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const gauss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random()); };
+const SIM_T = {T20:[20, 103], T19:[19, 103], D20:[20, 166], D16:[16, 166], Bull:[25, 0]};
+class Sim {
+  constructor(){
+    const W = 960, H = 540;
+    Object.assign(this, {W, H, f: 0.72*W, cx: W/2, cy: H/2, C: [430, -60, 560], darts: [], hand: null, log: [], k: 0});
+    this.cv = document.createElement('canvas'); this.cv.width = W; this.cv.height = H;
+    this.ctx = this.cv.getContext('2d');
+    this.fw = v3n(v3s([0, 10, 0], this.C)); this.xr = v3n(v3x(this.fw, [0, 1, 0])); this.yd = v3x(this.fw, this.xr);
+    this.noise = new Int8Array(65536).map(() => Math.round((Math.random() - 0.5)*8));
+    this.frame = this.ctx.createImageData(W, H);
+    this.stream = this.cv.captureStream ? this.cv.captureStream(15) : null;
+    this.ready = this.build();
+    this.timer = setInterval(() => this.draw(), 66);
+  }
+  stop(){ clearInterval(this.timer); this.stream?.getTracks().forEach(t => t.stop()); }
+  async build(){
+    const url = URL.createObjectURL(new Blob([boardSVG()], {type: 'image/svg+xml'})), img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+    const T = 920, tc = document.createElement('canvas'); tc.width = tc.height = T;
+    const tx = tc.getContext('2d'); tx.drawImage(img, 0, 0, T, T); URL.revokeObjectURL(url);
+    const tex = tx.getImageData(0, 0, T, T).data, {W, H, f, cx, cy, C, fw, xr, yd} = this;
+    const base = this.ctx.createImageData(W, H), b = base.data;
+    for (let v = 0; v < H; v++) for (let u = 0; u < W; u++){
+      const a = (u - cx)/f, c = (v - cy)/f;
+      const dx = xr[0]*a + yd[0]*c + fw[0], dy = xr[1]*a + yd[1]*c + fw[1], dz = xr[2]*a + yd[2]*c + fw[2];
+      const t = -C[2]/dz, X = C[0] + t*dx, Y = C[1] + t*dy, i = (v*W + u)*4;
+      const light = 0.8 + 0.25*Math.exp(-((X + 150)**2 + (Y - 220)**2)/450000);
+      let r = 172, g = 166, bl = 152;
+      const px = Math.round(460 + X*2), py = Math.round(460 - Y*2);
+      if (dz < 0 && px >= 0 && py >= 0 && px < T && py < T){
+        const k = (py*T + px)*4, al = tex[k + 3]/255;
+        r = r*(1 - al) + tex[k]*al; g = g*(1 - al) + tex[k + 1]*al; bl = bl*(1 - al) + tex[k + 2]*al;
+      }
+      b[i] = r*light; b[i + 1] = g*light; b[i + 2] = bl*light; b[i + 3] = 255;
+    }
+    this.base = base;
+  }
+  proj(p){
+    const {C, fw, xr, yd, f, cx, cy} = this, d = v3s(p, C);
+    const z = d[0]*fw[0] + d[1]*fw[1] + d[2]*fw[2];
+    return [cx + f*(d[0]*xr[0] + d[1]*xr[1] + d[2]*xr[2])/z, cy + f*(d[0]*yd[0] + d[1]*yd[1] + d[2]*yd[2])/z, z];
+  }
+  axis(d, now){
+    const age = now - d.born; let ax = d.ax, ay = d.ay;
+    if (age < 450){ const w = Math.exp(-age/140)*Math.sin(age/28)*0.09; ax += w; ay += w*0.6; }
+    return v3n([ax, ay, 1]);
+  }
+  at(d, a, s, e, m = 0){ return [d.x + a[0]*s + (e ? e[0]*m : 0), d.y + a[1]*s + (e ? e[1]*m : 0), a[2]*s + (e ? e[2]*m : 0)]; }
+  draw(){
+    if (!this.base) return;
+    const b = this.base.data, o = this.frame.data, nz = this.noise, fl = 1 + (Math.random() - 0.5)*0.012;
+    let k = (Math.random()*65536) | 0;
+    for (let i = 0; i < b.length; i += 4){ const n = nz[(k++) & 65535]; o[i] = b[i]*fl + n; o[i + 1] = b[i + 1]*fl + n; o[i + 2] = b[i + 2]*fl + n; o[i + 3] = 255; }
+    const c = this.ctx, now = performance.now();
+    c.putImageData(this.frame, 0, 0);
+    const L = [-0.25, -0.55, -1];
+    for (const d of this.darts){
+      const a = this.axis(d, now), sp = s => { const p = this.at(d, a, s), t = p[2]/-L[2]; return this.proj([p[0] + L[0]*t, p[1] + L[1]*t, 0]); };
+      const p0 = sp(0), p1 = sp(95);
+      c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineCap = 'butt'; c.lineWidth = 4*this.f/650;
+      c.beginPath(); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); c.stroke();
+    }
+    for (const d of this.darts){
+      const a = this.axis(d, now);
+      for (const [s0, s1, w, col] of [[0, 13, 1.6, '#c4c8ce'], [13, 60, 7, '#80858d'], [60, 92, 4.2, '#202020']]){
+        const p0 = this.proj(this.at(d, a, s0)), p1 = this.proj(this.at(d, a, s1));
+        c.strokeStyle = col; c.lineWidth = Math.max(1, w*this.f/((p0[2] + p1[2])/2));
+        c.beginPath(); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); c.stroke();
+      }
+      const e1 = v3n(v3x(a, [0, 1, 0])), e2 = v3x(a, e1);
+      c.fillStyle = d.col;
+      for (const e of [e1, e2]){
+        const q = [this.at(d, a, 88), this.at(d, a, 102, e, 16), this.at(d, a, 128, e, 16), this.at(d, a, 128, e, -16), this.at(d, a, 102, e, -16)].map(p => this.proj(p));
+        c.beginPath(); q.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill();
+      }
+    }
+    if (this.hand){
+      const t = now - this.hand.t0;
+      const p = t < 600 ? t/600 : t < 1500 ? 1 : t < 2100 ? 1 - (t - 1500)/600 : -1;
+      if (p < 0) this.hand = null;
+      else {
+        if (t >= 1000 && !this.hand.done){ this.darts = []; this.hand.done = true; }
+        const x = this.W + 60 - p*this.W*0.6, y = this.H*0.5 + Math.sin(t/120)*6;
+        c.fillStyle = '#2b4a7a'; c.fillRect(x + 40, y - 62, this.W, 124);
+        c.fillStyle = '#c4957a'; c.beginPath(); c.ellipse(x, y, 88, 72, 0, 0, Math.PI*2); c.fill();
+      }
+    }
+  }
+  throwAt(x, y){
+    this.darts.push({x, y, ax: (Math.random() - 0.5)*0.25, ay: 0.15 + Math.random()*0.3, col: ['#1e6fd9', '#f2c230', '#e8426a'][this.k++ % 3], born: performance.now()});
+    this.log.push({x, y, hit: hitAt(x, y)});
+  }
+  throwAim(name){
+    const t = SIM_T[name];
+    if (!t){ const a = Math.random()*Math.PI*2, r = Math.sqrt(Math.random())*172; return this.throwAt(r*Math.cos(a), r*Math.sin(a)); }
+    const p = t[0] === 25 ? [0, 0] : [t[1]*Math.cos(rad(90 - 18*NUMS.indexOf(t[0]))), t[1]*Math.sin(rad(90 - 18*NUMS.indexOf(t[0])))];
+    this.throwAt(p[0] + gauss()*16, p[1] + gauss()*16);
+  }
+  pull(){ if (!this.hand) this.hand = {t0: performance.now(), done: false}; }
+}
+$('simThrow').onclick = () => sim?.throwAim($('simTarget').value);
+$('simPull').onclick = () => sim?.pull();
+
+/* ===== Darterkennung ===== */
+const vid = $('vid');
+const Det = {
+  on: false, sens: +store.get('dz.sens', 1) || 1, diag: false, lastT: 0, H: null, Hi: null, F: null, roi: null, last: null,
+  emit(){}, status(){},
+  setup(H, Hi, pose, vw, vh){
+    this.H = H; this.Hi = Hi; this.F = pose ? [pose.C[0], pose.C[1]] : null;
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (let k = 0; k < 64; k++){ const a = k/64*Math.PI*2, [u, v] = hApply(H, 235*Math.cos(a), 235*Math.sin(a)); x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
+    const mw = (x1 - x0)*0.22, mh = (y1 - y0)*0.22;
+    x0 = clamp(Math.floor(x0 - mw), 0, vw - 16); y0 = clamp(Math.floor(y0 - mh), 0, vh - 16);
+    x1 = clamp(Math.ceil(x1 + mw), x0 + 16, vw); y1 = clamp(Math.ceil(y1 + mh), y0 + 16, vh);
+    this.roi = {x: x0, y: y0, w: x1 - x0, h: y1 - y0};
+    this.sc = Math.min(1, 720/this.roi.w, 720/this.roi.h);
+    this.W = Math.max(16, Math.round(this.roi.w*this.sc)); this.Hh = Math.max(16, Math.round(this.roi.h*this.sc));
+    this.cv = document.createElement('canvas'); this.cv.width = this.W; this.cv.height = this.Hh;
+    this.ctx = this.cv.getContext('2d', {willReadFrequently: true});
+    let A = 0; const poly = [];
+    for (let k = 0; k < 64; k++){ const a = k/64*Math.PI*2, [u, v] = hApply(H, 170*Math.cos(a), 170*Math.sin(a)); poly.push([(u - this.roi.x)*this.sc, (v - this.roi.y)*this.sc]); }
+    for (let k = 0; k < 64; k++){ const p = poly[k], q = poly[(k + 1) % 64]; A += p[0]*q[1] - q[0]*p[1]; }
+    this.A = Math.max(500, Math.abs(A)/2); this.rPx = Math.sqrt(this.A/Math.PI);
+    const N = this.W*this.Hh;
+    this.lab = new Int32Array(N); this.stk = new Int32Array(N); this.mask = new Uint8Array(N); this.mask2 = new Uint8Array(N);
+    this.reset();
+  },
+  reset(){ this.ref = this.empty = this.prev = null; this.state = 'init'; this.stable = 0; this.peak = 0; this.big = 0; this.last = null; this.status('warm'); },
+  th(){ const A = this.A, s = this.sens; return {T: 30/s, move: A*0.001/s, still: A*0.0005/s, minComp: Math.max(4, A*0.00005), dMin: A*0.0012/s, dMax: A*0.14, human: A*0.25}; },
+  lum(a){ let s = 0, n = 0; for (let i = 0; i < a.length; i += 28){ s += a[i]*77 + a[i + 1]*150 + a[i + 2]*29; n++; } return s/(n*256) + 1; },
+  frame(){
+    if (!this.on || !this.roi || vid.readyState < 2 || !vid.videoWidth) return;
+    const r = this.roi;
+    try { this.ctx.drawImage(vid, r.x, r.y, r.w, r.h, 0, 0, this.W, this.Hh); } catch(e){ return; }
+    const cur = this.ctx.getImageData(0, 0, this.W, this.Hh).data;
+    cur.L = this.lum(cur);
+    const t = this.t = this.th(), prev = this.prev;
+    this.prev = cur;
+    if (!prev) return;
+    const mot = this.motion(cur, prev);
+    if (this.state === 'init'){
+      if (mot < t.still){ if (++this.stable >= 6){ this.ref = cur; if (!this.empty) this.empty = cur; this.state = 'idle'; this.stable = 0; this.status('ready'); } }
+      else this.stable = 0;
+      return;
+    }
+    if (mot > t.move){
+      if (this.state !== 'moving'){ this.state = 'moving'; this.peak = 0; this.status('moving'); }
+      this.stable = 0; this.peak = Math.max(this.peak, mot);
+      return;
+    }
+    if (this.state === 'moving'){
+      if (mot < t.still) this.stable++; else this.stable = 0;
+      if (this.stable >= 3){ this.state = 'idle'; this.stable = 0; this.evaluate(cur); this.status(this.big >= 3 ? 'warn' : 'ready'); }
+    }
+  },
+  motion(a, b){
+    const W = this.W, H = this.Hh, T = this.t.T*256, g = b.L/a.L; let n = 0;
+    for (let y = 0; y < H; y += 2){ let i = y*W*4; for (let x = 0; x < W; x += 2, i += 8){ const d = (a[i]*77 + a[i + 1]*150 + a[i + 2]*29)*g - (b[i]*77 + b[i + 1]*150 + b[i + 2]*29); if (d > T || d < -T) n++; } }
+    return n*4;
+  },
+  pd(a, b, i, g){ let d = Math.abs(a[i]*g - b[i]); const d2 = Math.abs(a[i + 1]*g - b[i + 1]), d3 = Math.abs(a[i + 2]*g - b[i + 2]); if (d2 > d) d = d2; if (d3 > d) d = d3; return d; },
+  // Schatten: alle Farbkanäle gleichmäßig dunkler als im Referenzbild
+  shadow(a, b, i, g){
+    const q1 = (a[i]*g + 1)/(b[i] + 1), q2 = (a[i + 1]*g + 1)/(b[i + 1] + 1), q3 = (a[i + 2]*g + 1)/(b[i + 2] + 1);
+    const mx = Math.max(q1, q2, q3), mn = Math.min(q1, q2, q3);
+    return mx < 0.93 && mn > 0.25 && mx - mn < 0.15;
+  },
+  chg(a, b, i, g, T){ return this.pd(a, b, i, g) > T && !this.shadow(a, b, i, g); },
+  diff(a, b, m){
+    const g = clamp(b.L/a.L, 0.7, 1.4), T = this.t.T; let n = 0;
+    for (let i = 0, j = 0; j < m.length; i += 4, j++){ const on = this.chg(a, b, i, g, T) ? 1 : 0; m[j] = on; n += on; }
+    return n;
+  },
+  log(o){ (this.dbg ||= []).push(o); if (this.dbg.length > 40) this.dbg.shift(); },
+  comps(m, minN){
+    const W = this.W, H = this.Hh, lab = this.lab, stk = this.stk, out = [];
+    lab.fill(0); let id = 0;
+    for (let s = 0; s < m.length; s++){
+      if (!m[s] || lab[s]) continue;
+      id++; let sp = 0; stk[sp++] = s; lab[s] = id;
+      const px = []; let x0 = W, y0 = H, x1 = 0, y1 = 0;
+      while (sp){
+        const p = stk[--sp], x = p % W, y = (p - x)/W;
+        px.push(p);
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        for (let dy = -1; dy <= 1; dy++){
+          const yy = y + dy; if (yy < 0 || yy >= H) continue;
+          for (let dx = -1; dx <= 1; dx++){ const xx = x + dx; if (xx < 0 || xx >= W) continue; const q = yy*W + xx; if (m[q] && !lab[q]){ lab[q] = id; stk[sp++] = q; } }
+        }
+      }
+      if (px.length >= minN) out.push({n: px.length, px, x0, y0, x1, y1});
+    }
+    return out;
+  },
+  evaluate(cur){
+    const t = this.t, ref = this.ref, emp = this.empty;
+    this.diff(cur, ref, this.mask);
+    const comps = this.comps(this.mask, t.minComp), total = comps.reduce((s, c) => s + c.n, 0), human = this.peak > t.human;
+    this.paintMask();
+    const lg = {total, peak: Math.round(this.peak), human};
+    if (total < t.dMin && !human){ this.ref = cur; this.log({...lg, r: 'klein'}); return; }
+    const ge = clamp(emp.L/cur.L, 0.7, 1.4); let same = 0;
+    for (const c of comps) for (const j of c.px) if (!this.chg(cur, emp, j*4, ge, t.T)) same++;
+    const removal = total ? same/total : 0;
+    lg.removal = +removal.toFixed(2);
+    if (human || removal > 0.55 || total > t.dMax){
+      this.ref = cur;
+      this.diff(cur, emp, this.mask2);
+      const left = this.comps(this.mask2, t.minComp).reduce((s, c) => s + c.n, 0);
+      lg.left = left;
+      if (left < t.dMin*1.2){ this.empty = cur; this.big = 0; this.log({...lg, r: 'leer'}); this.emit('cleared'); return; }
+      if (!human && removal <= 0.55) this.big++;
+      this.log({...lg, r: removal > 0.55 ? 'gezogen' : 'gross'});
+      return;
+    }
+    this.big = 0;
+    const tip = this.locate(comps, cur, ref);
+    this.ref = cur;
+    this.log({...lg, r: tip ? 'dart' : 'kein Pfeil'});
+    if (tip) this.emit('dart', tip);
+  },
+  locate(comps, cur, ref){
+    comps.sort((a, b) => b.n - a.n);
+    // Teile desselben Pfeils (z. B. Flight und Barrel, getrennt durch einen unsichtbaren schwarzen Schaft) zusammenfassen
+    const W = this.W, main = comps[0], G = this.rPx*0.5, mn = this.t.minComp*2;
+    const gap = c => Math.max(0, c.x0 - main.x1, main.x0 - c.x1, c.y0 - main.y1, main.y0 - c.y1);
+    const sel = comps.filter(c => c === main || (c.n >= mn && gap(c) < G));
+    let n = 0, sx = 0, sy = 0;
+    for (const c of sel) for (const j of c.px){ sx += j % W; sy += (j/W) | 0; n++; }
+    const mx = sx/n, my = sy/n; let a = 0, b = 0, d = 0;
+    for (const c of sel) for (const j of c.px){ const x = j % W - mx, y = ((j/W) | 0) - my; a += x*x; b += y*y; d += x*y; }
+    const th = 0.5*Math.atan2(2*d, a - b), ux = Math.cos(th), uy = Math.sin(th);
+    const X = new Float32Array(n), Y = new Float32Array(n), Sx = new Float32Array(n);
+    let lo = Infinity, hi = -Infinity, k = 0;
+    for (const c of sel) for (const j of c.px){ const x = j % W, y = (j/W) | 0, s = (x - mx)*ux + (y - my)*uy; X[k] = x; Y[k] = y; Sx[k++] = s; if (s < lo) lo = s; if (s > hi) hi = s; }
+    const L = hi - lo;
+    if (L < 4) return null;
+    const band = Math.max(1.5, L*0.02);
+    let lx = 0, ly = 0, ln = 0, hx = 0, hy = 0, hn = 0, wl = 0, wh = 0;
+    for (let i = 0; i < n; i++){
+      const s = Sx[i];
+      if (s <= lo + band){ lx += X[i]; ly += Y[i]; ln++; }
+      if (s >= hi - band){ hx += X[i]; hy += Y[i]; hn++; }
+      if (s <= lo + 0.3*L) wl++;
+      if (s >= hi - 0.3*L) wh++;
+    }
+    const pL = [lx/ln - ux*band/2, ly/ln - uy*band/2], pH = [hx/hn + ux*band/2, hy/hn + uy*band/2];
+    const toB = p => hApply(this.Hi, this.roi.x + (p[0] + 0.5)/this.sc, this.roi.y + (p[1] + 0.5)/this.sc);
+    const bL = toB(pL), bH = toB(pH);
+    let geo = 0;
+    if (this.F){
+      const dl = Math.hypot(bL[0] - this.F[0], bL[1] - this.F[1]), dh = Math.hypot(bH[0] - this.F[0], bH[1] - this.F[1]);
+      geo = (dh - dl)/Math.max(1, Math.hypot(bH[0] - bL[0], bH[1] - bL[1]));
+    }
+    const wid = (wh - wl)/Math.max(1, wh + wl), lowIsTip = geo + 0.6*wid >= 0;
+    // dünne Stahlspitze mit niedrigerer Schwelle entlang der Achse nachverfolgen
+    const dir = lowIsTip ? -1 : 1, g = clamp(ref.L/cur.L, 0.7, 1.4), T2 = this.t.T*0.45, lim = Math.min(25, 0.2*L);
+    let tip = lowIsTip ? pL : pH, miss = 0;
+    const p0 = tip;
+    for (let s = 1; s <= lim; s++){
+      const cx = p0[0] + dir*ux*s, cy = p0[1] + dir*uy*s; let hit = false;
+      for (const o of [0, -1, 1]){
+        const x = Math.round(cx - uy*o), y = Math.round(cy + ux*o);
+        if (x < 0 || y < 0 || x >= W || y >= this.Hh) continue;
+        if (this.chg(cur, ref, (y*W + x)*4, g, T2)){ hit = true; break; }
+      }
+      if (hit){ tip = [cx, cy]; miss = 0; } else if (++miss >= 2) break;
+    }
+    const bt = toB(tip);
+    this.last = {pL, pH, tip, geo, wid, n, b: bt};
+    return Math.hypot(bt[0], bt[1]) > 240 ? null : bt;
+  },
+  paintMask(){
+    if (!this.diag) return;
+    if (!this.mc) this.mc = document.createElement('canvas');
+    this.mc.width = this.W; this.mc.height = this.Hh;
+    const c = this.mc.getContext('2d'), im = c.createImageData(this.W, this.Hh), d = im.data;
+    for (let j = 0; j < this.mask.length; j++) if (this.mask[j]){ d[j*4] = 255; d[j*4 + 1] = 40; d[j*4 + 2] = 40; d[j*4 + 3] = 210; }
+    c.putImageData(im, 0, 0);
+  }
+};
+Det.status = s => { if (s !== detState){ detState = s; renderStatus(); } };
+Det.emit = (type, data) => {
+  if (!S || screen !== 'game') return;
+  if (type === 'dart'){
+    if (S.phase !== 'play') return;
+    const h = hitAt(data[0], data[1]);
+    addDart({n: h.n, m: h.m, x: Math.round(data[0]*10)/10, y: Math.round(data[1]*10)/10, a: 1});
+  } else if (type === 'cleared'){
+    if (S.phase === 'play' && S.turn.length) commitTurn();
+    else if (S.phase === 'leg') nextLeg();
+  }
+};
+function drawCamView(){
+  const cv = $('camCv'), r = Det.roi;
+  if (!r || !vid.videoWidth) return;
+  const W = 520, H = Math.round(520*r.h/r.w);
+  if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
+  const c = cv.getContext('2d'), k = W/r.w;
+  c.drawImage(vid, r.x, r.y, r.w, r.h, 0, 0, W, H);
+  const map = (x, y) => { const [u, v] = hApply(Det.H, x, y); return [(u - r.x)*k, (v - r.y)*k]; };
+  c.lineWidth = 1; c.strokeStyle = 'rgba(255,210,63,.5)'; drawWire(c, map);
+  if (Det.diag && Det.mc){ c.globalAlpha = 0.55; c.drawImage(Det.mc, 0, 0, W, H); c.globalAlpha = 1; }
+  if (S) S.turn.forEach((d, i) => {
+    if (d.x == null) return;
+    const [x, y] = map(d.x, d.y);
+    c.fillStyle = '#ffd23f'; c.strokeStyle = '#111'; c.lineWidth = 2;
+    c.beginPath(); c.arc(x, y, 7, 0, Math.PI*2); c.fill(); c.stroke();
+    c.fillStyle = '#111'; c.font = '700 11px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(i + 1, x, y + 0.5);
+  });
+  const L = Det.last;
+  if (Det.diag && L){
+    const w = p => [p[0]/Det.sc*k, p[1]/Det.sc*k];
+    c.strokeStyle = '#2fd3ff'; c.lineWidth = 2;
+    const a = w(L.pL), b = w(L.pH), t = w(L.tip);
+    c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
+    c.beginPath(); c.arc(t[0], t[1], 9, 0, Math.PI*2); c.stroke();
+  }
+}
+
+/* ===== Kamera ===== */
+let stream = null, sim = null;
+async function openCamera(devId){
+  if (S.cfg.mode === 'demo'){
+    if (!sim) sim = new Sim();
+    await sim.ready;
+    if (!sim.stream) throw {name: 'nocap'};
+    if (vid.srcObject !== sim.stream) vid.srcObject = sim.stream;
+  } else {
+    if (!window.isSecureContext) throw {name: 'insecure'};
+    if (!navigator.mediaDevices?.getUserMedia) throw {name: 'nosupport'};
+    stopCamera();
+    const v = {width: {ideal: 1280}, height: {ideal: 720}};
+    if (devId) v.deviceId = {exact: devId}; else v.facingMode = {ideal: 'environment'};
+    try { stream = await navigator.mediaDevices.getUserMedia({video: v, audio: false}); }
+    catch(e){ if (devId && e.name !== 'NotAllowedError') return openCamera(null); throw e; }
+    vid.srcObject = stream;
+  }
+  try { await vid.play(); } catch(e){}
+  for (let i = 0; i < 100 && !vid.videoWidth; i++) await new Promise(r => setTimeout(r, 50));
+  if (!vid.videoWidth) throw {name: 'novideo'};
+}
+function stopCamera(){
+  if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; }
+  vid.srcObject = null;
+}
+function camErrorText(e){
+  const n = e?.name || e?.message || String(e);
+  if (n === 'insecure') return 'Die Kamera funktioniert nur über eine sichere Verbindung (https://). Öffne die App über eine https-Adresse, zum Beispiel über GitHub Pages.';
+  if (n === 'nosupport') return 'Dieser Browser bietet keinen Kamerazugriff. Nimm Chrome (Android) oder Safari (iPhone).';
+  if (n === 'NotAllowedError' || n === 'SecurityError') return 'Kamerazugriff verweigert oder hier gesperrt. Erlaube die Kamera in den Browser-Einstellungen. In der Vorschau auf claude.ai ist die Kamera grundsätzlich gesperrt – dort gehen nur Demo und Manuell.';
+  if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'Keine passende Kamera gefunden.';
+  if (n === 'NotReadableError') return 'Die Kamera wird gerade von einer anderen App benutzt.';
+  if (n === 'nocap') return 'Dieser Browser kann die Demo-Kamera nicht erzeugen. Nimm Chrome oder den manuellen Modus.';
+  if (n === 'novideo') return 'Die Kamera liefert kein Bild.';
+  return 'Kamera konnte nicht gestartet werden (' + n + ').';
+}
+async function fillCamSelect(){
+  const sel = $('camSel');
+  sel.hidden = true;
+  if (sim || !navigator.mediaDevices?.enumerateDevices) return;
+  try {
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+    if (devs.length < 2) return;
+    const curId = stream?.getVideoTracks()[0]?.getSettings().deviceId;
+    sel.innerHTML = devs.map((d, i) => `<option value="${esc(d.deviceId)}"${d.deviceId === curId ? ' selected' : ''}>${esc(d.label || 'Kamera ' + (i + 1))}</option>`).join('');
+    sel.hidden = false;
+  } catch(e){}
+}
+$('camSel').onchange = async e => {
+  try { await openCamera(e.target.value); store.set('dz.cam', e.target.value); loadCalPts(); renderCalText(); }
+  catch(err){ toast(camErrorText(err), 5000); }
+};
+
+/* ===== Kalibrierung ===== */
+const CAL = [{a: 99, t: 'Draht zwischen 20 und 5'}, {a: 9, t: 'Draht zwischen 6 und 13'}, {a: 279, t: 'Draht zwischen 3 und 17'}, {a: 189, t: 'Draht zwischen 11 und 8'}];
+const calSrc = CAL.map(p => [R.dOut*Math.cos(rad(p.a)), R.dOut*Math.sin(rad(p.a))]);
+const cal = {pts: [], drag: -1, k: 1, p0: null, q0: null};
+const calKey = () => S?.cfg.mode === 'demo' ? 'dz.calib.demo' : 'dz.calib';
+const calH = () => cal.pts.length === 4 ? homography(calSrc, cal.pts) : null;
+function loadCalPts(){
+  const sv = store.get(calKey(), null);
+  cal.pts = sv && sv.vw === vid.videoWidth && sv.vh === vid.videoHeight ? sv.pts.map(p => p.slice()) : [];
+}
+function openCalib(){
+  Det.on = false;
+  loadCalPts(); cal.drag = -1;
+  $('calAuto').hidden = !sim;
+  show('calib'); renderCalText(); fillCamSelect();
+}
+function renderCalText(){
+  const n = cal.pts.length;
+  $('calText').innerHTML = n < 4
+    ? `<b>Punkt ${n + 1} von 4:</b> Tippe im Bild auf den ${CAL[n].t}, genau am äußeren Rand des Doppelrings. Danach kannst du den Punkt mit Lupe verschieben.`
+    : '<b>Liegt das gelbe Gitter auf den Drähten?</b> Wenn nicht, Punkte verschieben. Dann Board leer lassen und auf „Fertig“ tippen.';
+  $('calDone').disabled = n < 4;
+  const g = $('calMini').querySelector('.mark');
+  if (g) g.innerHTML = CAL.map((p, i) => i === n || (n === 4) ? `<circle cx="${(170*Math.cos(rad(p.a))).toFixed(1)}" cy="${(-170*Math.sin(rad(p.a))).toFixed(1)}" r="${n === 4 ? 10 : 18}" fill="none" stroke="#ffd23f" stroke-width="7"/>` : '').join('');
+}
+function drawCalib(){
+  const cv = $('calCanvas'), st = $('calStage'), vw = vid.videoWidth, vh = vid.videoHeight;
+  if (!vw) return;
+  const k = Math.min(st.clientWidth/vw, st.clientHeight/vh), cw = Math.floor(vw*k), ch = Math.floor(vh*k), dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(cw*dpr) || cv.height !== Math.round(ch*dpr)){ cv.width = Math.round(cw*dpr); cv.height = Math.round(ch*dpr); cv.style.width = cw + 'px'; cv.style.height = ch + 'px'; }
+  cal.k = k;
+  const c = cv.getContext('2d');
+  c.setTransform(dpr*k, 0, 0, dpr*k, 0, 0);
+  c.drawImage(vid, 0, 0, vw, vh);
+  const H = calH(), px = 1/k;
+  if (H){ c.lineWidth = 1.5*px; c.strokeStyle = 'rgba(255,210,63,.85)'; drawWire(c, (x, y) => hApply(H, x, y)); }
+  cal.pts.forEach((p, i) => {
+    c.lineWidth = 3*px; c.strokeStyle = '#111'; c.fillStyle = i === cal.drag ? '#2fd3ff' : '#ffd23f';
+    c.beginPath(); c.arc(p[0], p[1], 7*px, 0, Math.PI*2); c.fill(); c.stroke();
+    c.font = `700 ${15*px}px sans-serif`; c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3*px;
+    c.strokeText(i + 1, p[0] + 11*px, p[1] - 11*px); c.fillText(i + 1, p[0] + 11*px, p[1] - 11*px);
+  });
+  if (cal.drag >= 0){
+    const p = cal.pts[cal.drag], Rl = 62*px, z = 4;
+    let lx = p[0], ly = p[1] - 115*px;
+    if (ly - Rl < 0) ly = p[1] + 115*px;
+    lx = clamp(lx, Rl, vw - Rl);
+    c.save(); c.beginPath(); c.arc(lx, ly, Rl, 0, Math.PI*2); c.clip();
+    c.drawImage(vid, p[0] - Rl/z, p[1] - Rl/z, 2*Rl/z, 2*Rl/z, lx - Rl, ly - Rl, 2*Rl, 2*Rl);
+    if (H){ c.lineWidth = 1.5*px; c.strokeStyle = 'rgba(255,210,63,.9)'; drawWire(c, (x, y) => { const [u, v] = hApply(H, x, y); return [lx + (u - p[0])*z, ly + (v - p[1])*z]; }); }
+    c.strokeStyle = '#2fd3ff'; c.lineWidth = 1.5*px;
+    c.beginPath(); c.moveTo(lx - Rl, ly); c.lineTo(lx + Rl, ly); c.moveTo(lx, ly - Rl); c.lineTo(lx, ly + Rl); c.stroke();
+    c.restore();
+    c.strokeStyle = '#fff'; c.lineWidth = 3*px; c.beginPath(); c.arc(lx, ly, Rl, 0, Math.PI*2); c.stroke();
+  }
+}
+{
+  const cc = $('calCanvas');
+  const toV = e => { const b = cc.getBoundingClientRect(); return [(e.clientX - b.left)/cal.k, (e.clientY - b.top)/cal.k]; };
+  cc.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const p = toV(e); let best = -1, bd = 34/cal.k;
+    cal.pts.forEach((q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd){ bd = d; best = i; } });
+    if (best < 0 && cal.pts.length < 4){ cal.pts.push(p); best = cal.pts.length - 1; renderCalText(); }
+    if (best >= 0){ cal.drag = best; cal.p0 = p; cal.q0 = cal.pts[best].slice(); try { cc.setPointerCapture(e.pointerId); } catch(err){} }
+  });
+  cc.addEventListener('pointermove', e => {
+    if (cal.drag < 0) return;
+    const p = toV(e);
+    cal.pts[cal.drag] = [clamp(cal.q0[0] + (p[0] - cal.p0[0])*0.5, 0, vid.videoWidth), clamp(cal.q0[1] + (p[1] - cal.p0[1])*0.5, 0, vid.videoHeight)];
+  });
+  const end = () => { cal.drag = -1; };
+  cc.addEventListener('pointerup', end); cc.addEventListener('pointercancel', end);
+}
+$('calReset').onclick = () => { cal.pts = []; renderCalText(); };
+$('calAuto').onclick = () => { if (!sim) return; cal.pts = calSrc.map(([x, y]) => { const q = sim.proj([x, y, 0]); return [q[0] + (Math.random() - 0.5)*1.2, q[1] + (Math.random() - 0.5)*1.2]; }); renderCalText(); };
+$('calBack').onclick = () => { if (Det.H && S){ Det.on = true; show('game'); } else { stopCamera(); show('setup'); } };
+$('calDone').onclick = () => {
+  const H = calH(); if (!H) return;
+  const q = cal.pts, sg = [];
+  for (let i = 0; i < 4; i++){ const a = q[i], b = q[(i + 1) % 4], c = q[(i + 2) % 4]; sg.push(Math.sign((b[0] - a[0])*(c[1] - b[1]) - (b[1] - a[1])*(c[0] - b[0]))); }
+  if (sg.some(s => s !== sg[0])){ toast('Die Punkte liegen nicht in der richtigen Reihenfolge. Bitte „Punkte neu“ und der Anleitung folgen.', 4500); return; }
+  store.set(calKey(), {pts: q, vw: vid.videoWidth, vh: vid.videoHeight});
+  Det.setup(H, hInv(H), cameraPose(H, vid.videoWidth, vid.videoHeight), vid.videoWidth, vid.videoHeight);
+  Det.on = true;
+  show('game');
+};
+
+/* ===== Start ===== */
+const HINTS = {
+  camera: 'Die Handykamera erkennt die Würfe. Falsch erkannte Darts korrigierst du mit einem Tipp.',
+  manual: 'Ohne Kamera: Du tippst jeden Dart selbst ein.',
+  demo: 'Simulierte Kamera mit virtueller Scheibe – zum Ausprobieren ganz ohne Board.'
+};
+let setupCfg = Object.assign({names: [''], start: 501, dbl: true, legs: 3, sets: 1, speech: true, mode: 'camera'}, store.get('dz.setup', {}));
+const segVal = (k, v) => k === 'start' ? +v : (k === 'dbl' || k === 'speech') ? v === '1' : v;
+function renderSetup(){
+  $('pins').innerHTML = setupCfg.names.map((n, i) => `<div class="prow"><span class="pnum">${i + 1}</span><input id="pn${i}" value="${esc(n)}" maxlength="18" placeholder="Spieler ${i + 1}" aria-label="Name von Spieler ${i + 1}" autocomplete="off">${setupCfg.names.length > 1 ? `<button class="x" data-rm="${i}" aria-label="Spieler ${i + 1} entfernen">×</button>` : ''}</div>`).join('');
+  $('addP').disabled = setupCfg.names.length >= 8;
+  document.querySelectorAll('#setup .seg').forEach(sg => { const k = sg.dataset.k; sg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(segVal(k, b.dataset.v) === setupCfg[k]))); });
+  document.querySelectorAll('#setup .step').forEach(sp => { sp.querySelector('output').textContent = setupCfg[sp.dataset.k]; });
+  $('modeHint').textContent = HINTS[setupCfg.mode];
+  const g = store.get('dz.game', null);
+  $('resumeBtn').hidden = !(g && g.phase !== 'match');
+}
+$('setup').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const sg = b.closest('.seg'), sp = b.closest('.step');
+  if (sg){ setupCfg[sg.dataset.k] = segVal(sg.dataset.k, b.dataset.v); }
+  else if (sp){ const k = sp.dataset.k; setupCfg[k] = clamp(setupCfg[k] + +b.dataset.d, +sp.dataset.min, +sp.dataset.max); }
+  else if (b.dataset.rm != null){ setupCfg.names.splice(+b.dataset.rm, 1); }
+  else return;
+  store.set('dz.setup', setupCfg); renderSetup();
+});
+$('pins').addEventListener('input', e => { const m = e.target.id.match(/^pn(\d+)$/); if (m){ setupCfg.names[+m[1]] = e.target.value; store.set('dz.setup', setupCfg); } });
+$('addP').onclick = () => { setupCfg.names.push(''); renderSetup(); $('pn' + (setupCfg.names.length - 1)).focus(); };
+async function startGame(resume){
+  unlockAudio();
+  $('setupErr').hidden = true;
+  if (!resume){
+    const names = setupCfg.names.map((n, i) => n.trim() || `Spieler ${i + 1}`);
+    store.set('dz.setup', setupCfg);
+    S = newMatch({...setupCfg, names});
+    undoStack = []; save();
+  }
+  statsShown = false;
+  if (S.cfg.mode === 'manual'){ Det.on = false; show('game'); announceNext(); return; }
+  $('startBtn').disabled = true;
+  try { await openCamera(S.cfg.mode === 'camera' ? store.get('dz.cam', null) : null); }
+  catch(e){ $('setupErrText').textContent = camErrorText(e); $('setupErr').hidden = false; window.scrollTo(0, 0); return; }
+  finally { $('startBtn').disabled = false; }
+  openCalib();
+}
+$('startBtn').onclick = () => startGame(false);
+$('resumeBtn').onclick = () => { const g = store.get('dz.game', null); if (!g) return; S = g; undoStack = []; startGame(true); };
+$('errManual').onclick = () => { if (!S) return; S.cfg.mode = 'manual'; setupCfg.mode = 'manual'; store.set('dz.setup', setupCfg); save(); $('setupErr').hidden = true; show('game'); };
+function endGame(){
+  Det.on = false; Det.H = null; Det.roi = null; detState = 'off';
+  stopCamera();
+  if (sim){ sim.stop(); sim = null; }
+  store.del('dz.game'); S = null; undoStack = [];
+  releaseWake();
+  show('setup');
+}
+function show(id){
+  for (const s of ['setup', 'calib', 'game']) $(s).hidden = s !== id;
+  screen = id;
+  if (id === 'setup') renderSetup();
+  if (id === 'game'){
+    const cam = S.cfg.mode !== 'manual';
+    $('simbar').hidden = S.cfg.mode !== 'demo';
+    setView(view);
+    if (!cam) detState = 'off';
+    $('game').classList.toggle('solo', S.players.length < 2);
+    renderGame(); keepAwake();
+  }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible'){ if (screen === 'game') keepAwake(); if (vid.srcObject) vid.play().catch(() => {}); } });
+
+/* ===== Hauptschleife ===== */
+function loop(t){
+  requestAnimationFrame(loop);
+  if (screen === 'calib') drawCalib();
+  else if (screen === 'game' && Det.on && t - Det.lastT >= 75){ Det.lastT = t; Det.frame(); if (view === 'cam') drawCamView(); }
+}
+requestAnimationFrame(loop);
+
+$('heroBoard').innerHTML = boardSVG();
+$('bview').innerHTML = boardSVG();
+$('calMini').innerHTML = boardSVG();
+window.__dz = {get S(){ return S; }, get sim(){ return sim; }, Det, hitAt, checkout, cameraPose};
+
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({setup: setupCfg, game: S}));
+function boot(d){
+  if (d?.setup) setupCfg = Object.assign(setupCfg, d.setup);
+  if (d?.game && !store.get('dz.game', null)) store.set('dz.game', d.game);
+  renderSetup();
+}
+hot?.ready ? hot.ready(boot) : boot(hot?.data ?? {});
+}
+</script>
+</body>
+</html>
